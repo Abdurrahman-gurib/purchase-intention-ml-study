@@ -43,7 +43,7 @@ const thresholdLine = {id: "thresholdLine", afterDatasetsDraw(chart) {
   const {ctx, chartArea: a, scales: {x, y}} = chart; const t = +$("x-threshold").value;
   ctx.save(); ctx.strokeStyle = "#DC2626"; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(a.left, y.getPixelForValue(t)); ctx.lineTo(a.right, y.getPixelForValue(t)); ctx.stroke();
-  ctx.fillStyle = "#DC2626"; ctx.font = "12px Calibri, sans-serif"; ctx.fillText("threshold " + t.toFixed(2), a.left + 6, y.getPixelForValue(t) - 6);
+  ctx.fillStyle = "#DC2626"; ctx.font = "12px Calibri, sans-serif"; ctx.fillText("threshold " + t.toFixed(2), a.right - 88, y.getPixelForValue(t) + 15);
   if (DATA) { const px = x.getPixelForValue(DATA.value); ctx.strokeStyle = "#5C6975"; ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); ctx.fillStyle = "#5C6975"; ctx.fillText("recorded value", Math.min(px + 6, a.right - 90), a.top + 14); }
   ctx.restore(); }};
