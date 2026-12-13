@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Models{% endblock %}
+{% block content %}
+<h1>The three models and how they were tuned</h1>
+<p class="lead">All three models receive the same 64 preprocessed inputs, are trained on the same training set and are scored with the same metrics. Hyperparameters were chosen by F1 on the validation set.</p>
+<div class="card"><div class="scroll"><table id="model-table">
+  <thead><tr><th>Model</th><th>Why it was chosen</th><th>How it works</th><th>Selected configuration</th></tr></thead>
+  <tbody>
+    <tr><td><b>Logistic Regression</b></td><td>Fast, interpretable linear baseline</td><td>A weighted sum of the inputs passed through a sigmoid to give a probability</td><td><code>{{ best['Logistic Regression'] }}</code></td></tr>
+    <tr><td><b>Random Forest</b></td><td>Captures non-linear effects; robust to scale and outliers</td><td>Many decision trees trained on bootstrap samples with random feature subsets; the trees vote</td><td><code>{{ best['Random Forest'] }}</code></td></tr>
+    <tr><td><b>ANN (Keras)</b></td><td>Learns interactions between features</td><td>ReLU hidden layers with dropout, one sigmoid output, binary cross-entropy loss, Adam optimiser, early stopping</td><td><code>{{ best['ANN'] }}</code></td></tr>
+  </tbody></table></div></div>
+<div class="card"><h2>Hyperparameter search</h2>
+  <p class="lead">Validation F1 of every configuration tried, sorted from best to worst within each model. The spread shows how sensitive each model is to its settings: Logistic Regression barely reacts, while a Random Forest limited to shallow trees fails to find purchases.</p>
+  <div class="chart"><canvas id="tuning-chart" aria-label="Validation F1 of every configuration"></canvas></div>
+</div>
+{% for g in groups %}
+<div class="card"><h2>{{ g.model }}: {{ g.rows|length }} configurations</h2>
+  <div class="scroll"><table class="tuning-table"><thead><tr><th>Rank</th><th>Parameters</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">PR AUC</th><th class="n">Fit time (s)</th></tr></thead>
+  <tbody>{% for r in g.rows %}<tr><td>{{ loop.index }}{% if loop.first %} <span class="tag">selected</span>{% endif %}</td><td><code>{{ r.params }}</code></td><td class="n">{{ '%.3f' % r.precision }}</td><td class="n">{{ '%.3f' % r.recall }}</td><td class="n">{{ '%.3f' % r.f1 }}</td><td class="n">{{ '%.3f' % r.pr_auc }}</td><td class="n">{{ '%.2f' % r.fit_seconds }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endfor %}
+<div class="grid g2">
+  <div class="card"><h2>What the Random Forest relies on</h2><div class="chart tall"><canvas id="importance-chart" aria-label="Random Forest feature importances"></canvas></div><p class="lead" style="margin-top:10px">PageValues accounts for about half of the total importance, in line with the correlations seen in the data.</p></div>
+  <div class="card"><h2>Neural network training</h2><figure><img src="{{ url_for('figure', name='final_ann_learning_curve.png') }}" alt="ANN learning curve"><figcaption>Training loss and the loss on the early-stopping hold-out. Training stops when the hold-out loss no longer improves.</figcaption></figure></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const D = {{ chart|tojson }};
+const longest = Math.max(...Object.values(D.tuning).map(a => a.length));
+new Chart(document.getElementById("tuning-chart"), {type: "line",
+  data: {labels: Array.from({length: longest}, (_, i) => "Rank " + (i + 1)),
+         datasets: Object.entries(D.tuning).map(([name, v]) => ({label: name, data: v, borderColor: COLOURS[name], backgroundColor: COLOURS[name], tension: .2, pointRadius: 4}))},
+  options: {maintainAspectRatio: false, scales: {y: {title: {display: true, text: "Validation F1"}}, x: {title: {display: true, text: "Configurations, best first"}}}}});
+new Chart(document.getElementById("importance-chart"), {type: "bar",
+  data: {labels: D.features, datasets: [{label: "Importance", data: D.importance, backgroundColor: "#c77a00", borderRadius: 4}]},
+  options: {indexAxis: "y", maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {title: {display: true, text: "Mean decrease in impurity"}}}}});
+</script>
+{% endblock %}

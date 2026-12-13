@@ -8,9 +8,14 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div><b>Online purchase intention: a comparative ML study</b><small>SIS 6117 Machine Learning, group assignment, University of Mauritius</small></div>
+  <div class="brandrow">
+    <a class="brand" href="{{ url_for('home') }}"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 19V11M12 19V5M19 19v-6"/></svg></span>Purchase Intent Study</a>
+    <div class="meta"><span>University of Mauritius</span><span>SIS 6117 Machine Learning</span><span>Group assignment</span></div>
+  </div>
   <nav>
     <a href="{{ url_for('home') }}" class="{{ 'on' if request.endpoint == 'home' }}">Overview</a>
+    <a href="{{ url_for('data_page') }}" class="{{ 'on' if request.endpoint == 'data_page' }}">Data</a>
+    <a href="{{ url_for('models_page') }}" class="{{ 'on' if request.endpoint == 'models_page' }}">Models</a>
     <a href="{{ url_for('research_questions') }}" class="{{ 'on' if request.endpoint == 'research_questions' }}">Research questions</a>
     <a href="{{ url_for('experiments') }}" class="{{ 'on' if request.endpoint == 'experiments' }}">Experiment log</a>
     <a href="{{ url_for('predict') }}" class="{{ 'on' if request.endpoint == 'predict' }}">Try a prediction</a>
@@ -18,6 +23,15 @@
   </nav>
 </div></header>
 <main><div class="wrap">{% block content %}{% endblock %}</div></main>
-<footer><div class="wrap">Data: Online Shoppers Purchasing Intention dataset, UCI Machine Learning Repository (Sakar and Kastro, 2018), CC BY 4.0. Storage backend: {{ db_kind }}.</div></footer>
+<footer><div class="wrap"><span>Purchase Intent Study | academic project using the public UCI Online Shoppers Purchasing Intention dataset (Sakar and Kastro, 2018), CC BY 4.0</span><span>Storage: {{ db_kind }}</span></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const COLOURS = {"Logistic Regression": "#1f6f8b", "Random Forest": "#c77a00", "ANN": "#7448e0"};
+const TREAT = {none: "#8fa3b8", class_weight: "#1f6f8b", random_oversampling: "#c77a00", smote: "#b0263e"};
+const LABEL = {none: "No treatment", class_weight: "Class weights", random_oversampling: "Random oversampling", smote: "SMOTE",
+  accuracy: "Accuracy", precision: "Precision", recall: "Recall", f1: "F1", roc_auc: "ROC AUC", pr_auc: "PR AUC"};
+if (window.Chart) { Chart.defaults.font.family = '"Segoe UI", system-ui, Arial, sans-serif'; Chart.defaults.color = "#5a6779"; }
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

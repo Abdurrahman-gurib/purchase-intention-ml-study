@@ -3,6 +3,15 @@
 {% block content %}
 <h1>Try a prediction</h1>
 <p class="lead">Describe a shopping session and the three tuned models each estimate the probability that it ends in a purchase. The final decision is a majority vote at a threshold of 0.5. Each request is saved to the database.</p>
+<div class="card" id="how-to">
+  <h2>How to run a test</h2>
+  <ol>
+    <li>Pick one of the example sessions below, or fill in the form yourself.</li>
+    <li>Press Predict. Each model returns the probability that the session ends in a purchase.</li>
+    <li>Change one value, for example the average page value or the number of product pages, and predict again to see how the models react.</li>
+  </ol>
+  <p class="lead" style="margin:0">Tip: PageValues is the strongest signal. A session with a page value of 0 is rarely predicted as a purchase, whatever the other values are.</p>
+</div>
 <div class="card row">
   <span class="tag">Examples</span>
   {% for key, p in presets.items() %}<a class="btn ghost" data-preset="{{ key }}" href="{{ url_for('predict', preset=key) }}">{{ p.label }}</a>{% endfor %}
@@ -13,6 +22,7 @@
   <h2>Result (prediction no. {{ result.id }})</h2>
   <p class="verdict {{ 'yes' if result.decision == 'Purchase' else 'no' }}" id="decision">{{ result.decision }}</p>
   <p class="lead">{{ result.votes_for_purchase }} of 3 models predict a purchase.</p>
+  <div class="chart small"><canvas id="result-chart" aria-label="Probability of purchase by model"></canvas></div>
   <div class="grid g3">
     {% for name, colour in [('Logistic Regression', 'var(--lr)'), ('Random Forest', 'var(--rf)'), ('ANN', 'var(--ann)')] %}
     <div><b>{{ name }}</b><div class="stat"><b data-model="{{ name }}">{{ '%.1f' % (result.probabilities[name] * 100) }}%</b><span>probability of purchase</span></div><div class="bar"><i style="width:{{ result.probabilities[name] * 100 }}%;background:{{ colour }}"></i></div></div>
@@ -30,4 +40,15 @@
   </div>
   <div class="row" style="margin-top:16px"><button type="submit" id="submit">Predict</button><a class="btn ghost" href="{{ url_for('predict') }}">Reset</a></div>
 </form>
+{% endblock %}
+{% block scripts %}
+{% if result %}
+<script>
+const P = {{ result.probabilities|tojson }};
+new Chart(document.getElementById("result-chart"), {type: "bar",
+  data: {labels: Object.keys(P), datasets: [{label: "Probability of purchase", data: Object.values(P), backgroundColor: Object.keys(P).map(k => COLOURS[k]), borderRadius: 4}]},
+  options: {indexAxis: "y", maintainAspectRatio: false, plugins: {legend: {display: false}, annotation: false},
+    scales: {x: {min: 0, max: 1, title: {display: true, text: "Probability of purchase (decision threshold 0.5)"}}}}});
+</script>
+{% endif %}
 {% endblock %}

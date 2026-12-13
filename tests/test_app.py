@@ -150,3 +150,65 @@ def test_mobile_layout_has_no_horizontal_scroll(browser, base_url):
         assert p.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"), path
     p.screenshot(path=SHOTS / "06_mobile_predict.png")
     ctx.close()
+
+
+def chart_ready(page, canvas_id):
+    return page.evaluate("id => !!(window.Chart && Chart.getChart(id) && Chart.getChart(id).data.datasets.length)", canvas_id)
+
+
+def test_overview_has_introduction_guide_and_interactive_chart(page, base_url):
+    page.goto(base_url + "/")
+    assert "Purpose of the study" in page.inner_text("#purpose")
+    assert page.locator("#site-guide a").count() == 4
+    assert page.locator("#key-findings li").count() >= 4
+    page.wait_for_function("() => window.Chart && Chart.getChart('metric-chart')")
+    assert page.evaluate("() => Chart.getChart('metric-chart').data.datasets.map(d => d.label)") == MODELS
+    page.click("#site-guide a.accent")                      # the guide leads to the prediction test
+    assert page.url.endswith("/predict")
+
+
+def test_data_page_explains_dataset_with_charts(page, base_url):
+    page.goto(base_url + "/data")
+    assert page.locator("#feature-table tbody tr").count() == 4
+    assert page.locator("#numeric-table tbody tr").count() == 10
+    page.wait_for_function("() => window.Chart && Chart.getChart('balance-chart')")
+    counts = page.evaluate("() => Chart.getChart('balance-chart').data.datasets[0].data")
+    assert sum(counts) == 12205 and counts[1] == 1908
+    page.wait_for_load_state("networkidle")
+    assert images_loaded(page)
+    page.screenshot(path=SHOTS / "07_data.png", full_page=True)
+
+
+def test_models_page_shows_tuning_and_importance(page, base_url):
+    page.goto(base_url + "/models")
+    assert page.locator("#model-table tbody tr").count() == 3
+    assert page.locator(".tuning-table").count() == 3
+    assert page.locator(".tuning-table tbody tr").count() == 32          # 8 + 12 + 12 configurations
+    page.wait_for_function("() => window.Chart && Chart.getChart('tuning-chart') && Chart.getChart('importance-chart')")
+    assert page.evaluate("() => Chart.getChart('importance-chart').data.labels[0]") == "PageValues"
+    page.screenshot(path=SHOTS / "08_models.png", full_page=True)
+
+
+def test_research_question_charts_are_interactive(page, base_url):
+    page.goto(base_url + "/research-questions")
+    page.wait_for_function("() => window.Chart && Chart.getChart('rq1-chart') && Chart.getChart('rq2-chart')")
+    f1 = page.evaluate("() => Chart.getChart('rq1-chart').data.datasets[0].data.map(p => p.y)")
+    page.click("[data-rq1=t]")
+    seconds = page.evaluate("() => Chart.getChart('rq1-chart').data.datasets[0].data.map(p => p.y)")
+    assert f1 != seconds and len(f1) == 6
+    before = page.evaluate("() => Chart.getChart('rq2-chart').data.datasets[0].data")
+    page.click("[data-rq2=recall]")
+    after = page.evaluate("() => Chart.getChart('rq2-chart').data.datasets[0].data")
+    assert before != after
+    assert page.evaluate("() => Chart.getChart('rq2-chart').options.scales.y.title.text") == "Recall"
+
+
+def test_prediction_result_has_chart_and_instructions(page, base_url):
+    page.goto(base_url + "/predict?preset=engaged")
+    assert page.locator("#how-to li").count() == 3
+    page.click("#submit")
+    page.wait_for_selector("#result")
+    page.wait_for_function("() => window.Chart && Chart.getChart('result-chart')")
+    values = page.evaluate("() => Chart.getChart('result-chart').data.datasets[0].data")
+    assert len(values) == 3 and all(0 <= v <= 1 for v in values)
+    page.screenshot(path=SHOTS / "09_prediction_chart.png", full_page=True)

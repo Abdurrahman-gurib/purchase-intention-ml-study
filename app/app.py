@@ -195,15 +195,50 @@ def create_app() -> Flask:
     @app.get("/")
     def home():
         final = read_csv("final_test_results.csv")
+        with Session(engine) as s:
+            runs = s.scalar(select(func.count(ExperimentRun.id)))
+            preds = s.scalar(select(func.count(Prediction.id)))
+        chart = {"models": final.model.tolist(),
+                 "metrics": {m: final[m].round(4).tolist() for m in ("accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc")}}
         return render_template("home.html", eda=read_json("eda_summary.json", {}), final=final.to_dict("records"),
-                               best=read_json("best_params.json", {}))
+                               best=read_json("best_params.json", {}), chart=chart, runs=runs, preds=preds)
+
+    @app.get("/data")
+    def data_page():
+        numeric = read_csv("eda_numeric_summary.csv")
+        numeric = numeric.rename(columns={numeric.columns[0]: "feature"}) if len(numeric) else numeric
+        outliers = read_csv("eda_outliers.csv")
+        share = dict(zip(outliers.iloc[:, 0], outliers.iloc[:, 1])) if len(outliers) else {}
+        return render_template("data.html", eda=read_json("eda_summary.json", {}), numeric=numeric.to_dict("records"), share=share)
+
+    @app.get("/models")
+    def models_page():
+        tuning = read_csv("tuning_results.csv")
+        final = read_csv("final_test_results.csv")
+        importance = read_csv("rf_feature_importance.csv")
+        importance.columns = ["feature", "importance"]
+        top = importance.head(12)
+        groups = []
+        for name in final.model.tolist():
+            sub = tuning[tuning.model == name].sort_values("f1", ascending=False)
+            groups.append({"model": name, "rows": sub.to_dict("records")})
+        chart = {"features": top.feature.tolist(), "importance": top.importance.round(4).tolist(),
+                 "tuning": {g["model"]: [round(r["f1"], 4) for r in g["rows"]] for g in groups}}
+        return render_template("models.html", groups=groups, best=read_json("best_params.json", {}), chart=chart)
 
     @app.get("/research-questions")
     def research_questions():
         rq1 = read_csv("rq1_summary.csv")
         rq2 = read_csv("rq2_summary.csv")
         tests = read_csv("rq2_paired_tests.csv")
-        return render_template("rq.html", rq1=rq1.to_dict("records"), rq2=rq2.to_dict("records"),
+        names = ["Logistic Regression", "Random Forest", "ANN"]
+        strategies = ["none", "class_weight", "random_oversampling", "smote"]
+        chart = {"models": names, "strategies": strategies,
+                 "rq1": {m: [{"x": float(r.n_train), "y": round(float(r.f1_mean), 4), "sd": round(float(r.f1_sd), 4),
+                              "t": round(float(r.fit_seconds_mean), 3)} for r in rq1[rq1.model == m].sort_values("n_train").itertuples()] for m in names},
+                 "rq2": {metric: {st: [round(float(rq2[(rq2.model == m) & (rq2.strategy == st)][metric + "_mean"].iloc[0]), 4) for m in names]
+                                  for st in strategies} for metric in ("precision", "recall", "f1", "pr_auc")}}
+        return render_template("rq.html", rq1=rq1.to_dict("records"), rq2=rq2.to_dict("records"), chart=chart,
                                tests=tests[tests.metric == "f1"].to_dict("records") if len(tests) else [])
 
     @app.get("/experiments")

@@ -5,17 +5,49 @@
 <p class="lead">Both questions were answered with controlled experiments on the development data (training plus validation sets), repeated over several random splits. Hyperparameters were fixed at the tuned values so that only the factor under study varied.</p>
 <div class="card">
   <h2>RQ1. How does the amount of training data affect the F1 score and the training cost of each model?</h2>
-  <figure><img src="{{ url_for('figure', name='rq1_learning_curves.png') }}" alt="F1 and fit time against training-set size"></figure>
+  <p class="lead"><b>Design.</b> Six training-set sizes, five repeated splits, three models (90 fits). Hyperparameters are fixed, so only the amount of training data changes.</p>
+  <div class="row"><span class="tag">Show</span><button type="button" class="btn ghost on" data-rq1="y">F1 score</button><button type="button" class="btn ghost" data-rq1="t">Fit time (seconds)</button></div>
+  <div class="chart"><canvas id="rq1-chart" aria-label="F1 against training-set size"></canvas></div>
+  <p class="lead"><b>Answer.</b> Logistic Regression is nearly flat: it is as good with a few hundred sessions as with thousands. The neural network gains up to about 2,000 sessions. The Random Forest keeps improving and is the model most likely to benefit from more data.</p>
   <div class="scroll"><table id="rq1-table"><thead><tr><th>Model</th><th class="n">Training fraction</th><th class="n">Training sessions</th><th class="n">Mean F1</th><th class="n">SD</th><th class="n">Mean recall</th><th class="n">Mean fit time (s)</th></tr></thead>
   <tbody>{% for r in rq1 %}<tr><td>{{ r.model }}</td><td class="n">{{ '%.0f' % (r.train_fraction * 100) }}%</td><td class="n">{{ '{:,.0f}'.format(r.n_train) }}</td><td class="n">{{ '%.3f' % r.f1_mean }}</td><td class="n">{{ '%.3f' % r.f1_sd }}</td><td class="n">{{ '%.3f' % r.recall_mean }}</td><td class="n">{{ '%.2f' % r.fit_seconds_mean }}</td></tr>{% endfor %}</tbody></table></div>
 </div>
 <div class="card">
   <h2>RQ2. Which class-imbalance treatment gives the best precision-recall trade-off for each model?</h2>
-  <figure><img src="{{ url_for('figure', name='rq2_imbalance.png') }}" alt="Precision, recall and F1 by imbalance treatment"></figure>
+  <p class="lead"><b>Design.</b> Four treatments, five repeated splits, three models (60 fits). The treatment is applied to the training portion only.</p>
+  <div class="row"><span class="tag">Metric</span><button type="button" class="btn ghost" data-rq2="precision">Precision</button><button type="button" class="btn ghost" data-rq2="recall">Recall</button><button type="button" class="btn ghost on" data-rq2="f1">F1</button><button type="button" class="btn ghost" data-rq2="pr_auc">PR AUC</button></div>
+  <div class="chart"><canvas id="rq2-chart" aria-label="Scores by model and imbalance treatment"></canvas></div>
+  <p class="lead"><b>Answer.</b> Every treatment raises recall and lowers precision. F1 improves significantly for the Random Forest and Logistic Regression but not for the neural network, and PR AUC never improves: the treatments move the decision point and do not add information. Class weights are sufficient.</p>
   <div class="scroll"><table id="rq2-table"><thead><tr><th>Model</th><th>Treatment</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">PR AUC</th></tr></thead>
   <tbody>{% for r in rq2 %}<tr><td>{{ r.model }}</td><td>{{ r.strategy.replace('_', ' ') }}</td><td class="n">{{ '%.3f' % r.precision_mean }}</td><td class="n">{{ '%.3f' % r.recall_mean }}</td><td class="n">{{ '%.3f' % r.f1_mean }}</td><td class="n">{{ '%.3f' % r.pr_auc_mean }}</td></tr>{% endfor %}</tbody></table></div>
   {% if tests %}<h2 style="margin-top:18px">Paired t-tests on F1 against no treatment</h2>
   <div class="scroll"><table><thead><tr><th>Model</th><th>Treatment</th><th class="n">Mean change in F1</th><th class="n">t</th><th class="n">p</th></tr></thead>
   <tbody>{% for r in tests %}<tr><td>{{ r.model }}</td><td>{{ r.strategy.replace('_', ' ') }}</td><td class="n">{{ '%+.3f' % r.mean_change }}</td><td class="n">{{ '%.2f' % r.t }}</td><td class="n">{{ '%.4f' % r.p_value }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const D = {{ chart|tojson }};
+const rq1 = new Chart(document.getElementById("rq1-chart"), {type: "line",
+  data: {datasets: D.models.map(name => ({label: name, data: D.rq1[name].map(p => ({x: p.x, y: p.y})), borderColor: COLOURS[name], backgroundColor: COLOURS[name], tension: .2, pointRadius: 4}))},
+  options: {maintainAspectRatio: false, parsing: false,
+    scales: {x: {type: "logarithmic", title: {display: true, text: "Training sessions (log scale)"}}, y: {title: {display: true, text: "Mean F1 on held-out sessions"}}}}});
+document.querySelectorAll("[data-rq1]").forEach(b => b.onclick = () => {
+  const k = b.dataset.rq1;
+  document.querySelectorAll("[data-rq1]").forEach(x => x.classList.toggle("on", x === b));
+  rq1.data.datasets.forEach(ds => ds.data = D.rq1[ds.label].map(p => ({x: p.x, y: p[k]})));
+  rq1.options.scales.y.title.text = k === "y" ? "Mean F1 on held-out sessions" : "Mean fit time (seconds)";
+  rq1.update();
+});
+const rq2 = new Chart(document.getElementById("rq2-chart"), {type: "bar",
+  data: {labels: D.models, datasets: D.strategies.map(s => ({label: LABEL[s], key: s, data: D.rq2.f1[s], backgroundColor: TREAT[s], borderRadius: 4}))},
+  options: {maintainAspectRatio: false, scales: {y: {min: 0, max: 1, title: {display: true, text: "F1"}}}}});
+document.querySelectorAll("[data-rq2]").forEach(b => b.onclick = () => {
+  const m = b.dataset.rq2;
+  document.querySelectorAll("[data-rq2]").forEach(x => x.classList.toggle("on", x === b));
+  rq2.data.datasets.forEach(ds => ds.data = D.rq2[m][ds.key]);
+  rq2.options.scales.y.title.text = LABEL[m];
+  rq2.update();
+});
+</script>
 {% endblock %}

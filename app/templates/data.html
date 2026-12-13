@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Data{% endblock %}
+{% block content %}
+<h1>The data and how it was prepared</h1>
+<p class="lead">The Online Shoppers Purchasing Intention dataset (Sakar and Kastro, 2018) from the UCI Machine Learning Repository. Each row is one visit to an online shop by a different user. The target is whether the visit ended in a purchase.</p>
+<div class="card grid g4">
+  <div class="stat"><b>{{ '{:,}'.format(eda.rows_raw) }}</b><span>sessions in the raw file</span></div>
+  <div class="stat"><b>{{ eda.missing_values }}</b><span>missing values</span></div>
+  <div class="stat"><b>{{ eda.duplicates_removed }}</b><span>duplicate rows removed</span></div>
+  <div class="stat"><b>{{ '{:,}'.format(eda.positive_sessions) }}</b><span>sessions with a purchase ({{ '%.1f' % (eda.positive_rate * 100) }}%)</span></div>
+</div>
+<div class="card">
+  <h2>The 17 input features</h2>
+  <div class="scroll"><table id="feature-table">
+    <thead><tr><th>Group</th><th>Features</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td><b>Page activity</b></td><td>Administrative, Informational and ProductRelated pages visited, and the time spent on each kind (seconds)</td><td>Numerical</td></tr>
+      <tr><td><b>Google Analytics</b></td><td>BounceRates, ExitRates, PageValues (average value of the pages visited before a transaction)</td><td>Numerical</td></tr>
+      <tr><td><b>Calendar</b></td><td>SpecialDay (closeness to a special day), Month, Weekend</td><td>Numerical, categorical, binary</td></tr>
+      <tr><td><b>Visitor and technology</b></td><td>VisitorType, OperatingSystems, Browser, Region, TrafficType</td><td>Categorical</td></tr>
+    </tbody>
+  </table></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Class balance</h2><div class="chart small"><canvas id="balance-chart" aria-label="Sessions with and without a purchase"></canvas></div><p class="lead" style="margin-top:10px">About one session in six ends in a purchase. A model that always answered "no purchase" would be right {{ '%.0f' % ((1 - eda.positive_rate) * 100) }}% of the time, so accuracy alone is misleading. The study selects models on F1 and also reports precision, recall and PR AUC.</p></div>
+  <div class="card"><h2>Conversion by month and visitor type</h2><figure><img src="{{ url_for('figure', name='eda_conversion.png') }}" alt="Conversion rate by month and by visitor type"><figcaption>Purchases are most frequent in November, and new visitors convert more often than returning ones.</figcaption></figure></div>
+</div>
+<div class="card"><h2>Skewed features and the log transform</h2><figure><img src="{{ url_for('figure', name='eda_distributions.png') }}" alt="Feature distributions before and after the log transform"><figcaption>Page counts, durations and page value have long right tails (top row). A log1p transform compresses them (bottom row) without deleting genuine long sessions.</figcaption></figure></div>
+<div class="grid g2">
+  <div class="card"><h2>Correlations</h2><figure><img src="{{ url_for('figure', name='eda_correlation.png') }}" alt="Spearman correlation heatmap"><figcaption>PageValues has the strongest association with the target. Bounce and exit rates, and each page count with its duration, are strongly correlated.</figcaption></figure></div>
+  <div class="card"><h2>How the data were prepared</h2>
+    <ol>
+      <li><b>Clean.</b> Exact duplicate rows are removed before splitting.</li>
+      <li><b>Split.</b> 70% training, 15% validation, 15% test, stratified on the target with a fixed seed.</li>
+      <li><b>Transform.</b> log1p then standardisation for skewed features; standardisation for rates; one-hot encoding for categories.</li>
+      <li><b>No leakage.</b> Scaling statistics, category lists and any oversampling are fitted on the training portion only.</li>
+      <li><b>Test set.</b> Used once, after all tuning and experiments.</li>
+    </ol>
+  </div>
+</div>
+<div class="card"><h2>Summary statistics of the numerical features</h2>
+  <div class="scroll"><table id="numeric-table"><thead><tr><th>Feature</th><th class="n">Mean</th><th class="n">Std</th><th class="n">Min</th><th class="n">Median</th><th class="n">Max</th><th class="n">Outside 1.5 IQR</th></tr></thead>
+  <tbody>{% for r in numeric %}<tr><td><b>{{ r.feature }}</b></td><td class="n">{{ '%.3f' % r['mean'] }}</td><td class="n">{{ '%.3f' % r['std'] }}</td><td class="n">{{ '%.3f' % r['min'] }}</td><td class="n">{{ '%.3f' % r['50%'] }}</td><td class="n">{{ '%.1f' % r['max'] }}</td><td class="n">{{ '%.1f' % (share.get(r.feature, 0) * 100) }}%</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+new Chart(document.getElementById("balance-chart"), {type: "doughnut",
+  data: {labels: ["No purchase", "Purchase"], datasets: [{data: [{{ eda.rows_clean - eda.positive_sessions }}, {{ eda.positive_sessions }}], backgroundColor: ["#8fa3b8", "#b0263e"]}]},
+  options: {maintainAspectRatio: false, plugins: {legend: {position: "bottom"}}}});
+</script>
+{% endblock %}

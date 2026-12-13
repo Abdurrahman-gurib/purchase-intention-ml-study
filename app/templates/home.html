@@ -1,26 +1,83 @@
 {% extends "base.html" %}
 {% block title %}Overview{% endblock %}
 {% block content %}
-<h1>Overview</h1>
-<p class="lead">Three models were built to predict whether an online shopping session ends in a purchase: Logistic Regression, a Random Forest and a feedforward neural network. This site presents the results, the complete experiment log and a live prediction form.</p>
+<h1>Can we tell which online shopping sessions will end in a purchase?</h1>
+<p class="lead">This site presents a machine learning study carried out for the SIS 6117 group assignment. It explains the purpose of the study, shows the data and the results as charts, and lets you test the trained models on a session of your own.</p>
+
+<div class="card" id="purpose">
+  <h2 class="label">Purpose of the study</h2>
+  <div class="grid g2">
+    <div>
+      <p><b>The problem.</b> Most visits to an online shop do not end in a transaction. If a shop can estimate how likely a visit is to end in a purchase, it can direct offers and support to undecided visitors and avoid spending on those who will not buy.</p>
+      <p><b>The aim.</b> To develop, evaluate and critically compare three machine learning models on this prediction task under one consistent experimental protocol, and to answer two research questions with controlled experiments.</p>
+      <p><b>The data.</b> {{ '{:,}'.format(eda.rows_raw) }} real sessions from one retailer over one year (Online Shoppers Purchasing Intention dataset, UCI Machine Learning Repository), with 17 features describing what the visitor did.</p>
+    </div>
+    <div>
+      <p><b>The three models.</b></p>
+      <ul>
+        <li><b>Logistic Regression</b>: a fast, interpretable linear baseline.</li>
+        <li><b>Random Forest</b>: an ensemble of decision trees that captures non-linear effects.</li>
+        <li><b>Feedforward neural network</b> (Keras): hidden layers that learn feature interactions.</li>
+      </ul>
+      <p><b>The research questions.</b></p>
+      <ol>
+        <li>How does the amount of training data affect the F1 score and the training cost of each model?</li>
+        <li>Which class-imbalance treatment gives the best precision-recall trade-off for each model?</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="label">What you can do on this site</h2>
+  <div class="grid g4" id="site-guide">
+    <a class="tile" href="{{ url_for('data_page') }}"><b>1. Explore the data</b><span>Features, class balance, distributions and how the data were prepared.</span></a>
+    <a class="tile" href="{{ url_for('models_page') }}"><b>2. See the models</b><span>How each model was built and tuned, and what it relies on.</span></a>
+    <a class="tile" href="{{ url_for('research_questions') }}"><b>3. Read the findings</b><span>Interactive charts for both research questions.</span></a>
+    <a class="tile accent" href="{{ url_for('predict') }}"><b>4. Run a test yourself</b><span>Describe a session and get a live prediction from all three models.</span></a>
+  </div>
+</div>
+
 <div class="card grid g4" id="dataset-stats">
   <div class="stat"><b>{{ '{:,}'.format(eda.rows_clean) }}</b><span>sessions after cleaning</span></div>
   <div class="stat"><b>{{ eda.input_features }}</b><span>input features</span></div>
   <div class="stat"><b>{{ '%.1f' % (eda.positive_rate * 100) }}%</b><span>sessions ending in a purchase</span></div>
-  <div class="stat"><b>{{ eda.duplicates_removed }}</b><span>duplicate rows removed</span></div>
+  <div class="stat"><b>{{ runs }}</b><span>model fits recorded in the experiment log</span></div>
 </div>
+
 <div class="card">
-  <h2>Test-set performance of the tuned models</h2>
+  <h2>How the three models compare on unseen sessions</h2>
+  <p class="lead">Scores on the test set (15% of the data), which was used once after all tuning and experiments were complete. Hover over a bar to read its value; click a legend entry to hide a model.</p>
+  <div class="chart"><canvas id="metric-chart" aria-label="Test-set scores by model and metric"></canvas></div>
   <div class="scroll"><table id="final-table">
     <thead><tr><th>Model</th><th class="n">Accuracy</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">ROC AUC</th><th class="n">PR AUC</th><th class="n">Fit time (s)</th><th>Selected hyperparameters</th></tr></thead>
     <tbody>{% for r in final %}<tr><td><b>{{ r.model }}</b></td><td class="n">{{ '%.3f' % r.accuracy }}</td><td class="n">{{ '%.3f' % r.precision }}</td><td class="n">{{ '%.3f' % r.recall }}</td><td class="n">{{ '%.3f' % r.f1 }}</td><td class="n">{{ '%.3f' % r.roc_auc }}</td><td class="n">{{ '%.3f' % r.pr_auc }}</td><td class="n">{{ '%.2f' % r.fit_seconds }}</td><td><code>{{ best[r.model] }}</code></td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">The test set (15% of the data) was used once, after all tuning and both research-question experiments were complete.</p>
 </div>
+
+<p class="keypoint"><span>Key point</span>Three very different models reach a similar F1 of about 0.66; what separates them is how much data they need and how they trade precision against recall.</p>
+<div class="card" id="key-findings">
+  <h2>Key findings</h2>
+  <ul>
+    <li>The three tuned models reach a similar F1 of about 0.66 on unseen sessions; none is clearly best on that metric.</li>
+    <li>The Random Forest is the most precise and ranks sessions best; the neural network finds the most purchases.</li>
+    <li>Logistic Regression needs very little training data, while the Random Forest keeps improving as more sessions are added.</li>
+    <li>Treating class imbalance raises recall for every model at the cost of precision. Simple class weights are enough.</li>
+  </ul>
+</div>
+
 <div class="grid g2">
-  <div class="card"><figure><img src="{{ url_for('figure', name='final_confusion_matrices.png') }}" alt="Confusion matrices of the three models on the test set"><figcaption>Confusion matrices on the test set.</figcaption></figure></div>
+  <div class="card"><figure><img src="{{ url_for('figure', name='final_confusion_matrices.png') }}" alt="Confusion matrices of the three models on the test set"><figcaption>Confusion matrices on the test set: correct and incorrect predictions for each class.</figcaption></figure></div>
   <div class="card"><figure><img src="{{ url_for('figure', name='final_roc_pr.png') }}" alt="ROC and precision-recall curves"><figcaption>ROC and precision-recall curves on the test set.</figcaption></figure></div>
-  <div class="card"><figure><img src="{{ url_for('figure', name='eda_class_balance.png') }}" alt="Class balance"><figcaption>The target is imbalanced, which motivates research question 2.</figcaption></figure></div>
-  <div class="card"><figure><img src="{{ url_for('figure', name='final_rf_importance.png') }}" alt="Random Forest feature importance"><figcaption>Features the Random Forest relies on most.</figcaption></figure></div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const D = {{ chart|tojson }};
+const ORDER = ["accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"];
+new Chart(document.getElementById("metric-chart"), {type: "bar",
+  data: {labels: ORDER.map(m => LABEL[m]),
+         datasets: D.models.map((name, i) => ({label: name, backgroundColor: COLOURS[name], borderRadius: 4, data: ORDER.map(m => D.metrics[m][i])}))},
+  options: {maintainAspectRatio: false, scales: {y: {min: 0, max: 1, title: {display: true, text: "Score"}}}, plugins: {legend: {position: "top"}}}});
+</script>
 {% endblock %}
