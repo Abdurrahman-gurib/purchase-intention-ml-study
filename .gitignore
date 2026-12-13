@@ -8,3 +8,4 @@ results/experiment_log_previous_*.csv
 tests/screenshots/
 ~$*
 results_fast/
+submission/source_code.zip
