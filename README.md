@@ -2,6 +2,8 @@
 
 Group assignment for SIS 6117 Machine Learning (MSc Artificial Intelligence, University of Mauritius): a comparative and experimental evaluation of Logistic Regression, Random Forest and a feedforward neural network on the UCI Online Shoppers Purchasing Intention dataset.
 
+Live application: https://purchase-intention-study.onrender.com (free hosting; the first request after a period of inactivity can take up to a minute).
+
 ## Research questions
 
 1. How does the amount of training data affect the F1 score and the training cost of each model?

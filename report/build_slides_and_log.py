@@ -214,7 +214,7 @@ text(s, 21.7, 3.6, 10.4, 10.6, [
     f"Experiment log: {len(log)} dated trials",
     "Web application with live predictions, backed by PostgreSQL",
     "11 browser tests (Playwright)",
-    ("Demo", "[add the application URL here]"),
+    ("Demo", "https://purchase-intention-study.onrender.com"),
 ], size=15, gap=8)
 prs.save(REP / "ML_Group_Assignment_Slides.pptx")
 print("saved slides")
