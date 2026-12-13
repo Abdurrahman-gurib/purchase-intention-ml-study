@@ -19,8 +19,9 @@ from scipy import stats
 from sklearn.metrics import precision_recall_curve, roc_curve
 from sklearn.model_selection import train_test_split
 
+import mlcore
 from mlcore import (CATEGORICAL, FEATURES, FIGURES, GRIDS, MODELS, NUMERIC, RESULTS, SEED, SKEWED,
-                    STRATEGIES, TARGET, clean, fit_eval, load_data, log_trial, split)
+                    STRATEGIES, TARGET, clean, clear_stage, fit_eval, load_data, log_trial, split)
 
 FAST = os.environ.get("FAST") == "1"
 REPEATS = [11, 22] if FAST else [11, 22, 33, 44, 55]
@@ -112,6 +113,7 @@ def run_eda():
 # =========================================================================== C/D. tuning
 def run_tuning(splits):
     X_train, X_val, _, y_train, y_val, _ = splits
+    clear_stage("tuning", "tuning-selected")
     rows = []
     for name in MODELS:
         grid = GRIDS[name][:2] if FAST else GRIDS[name]
@@ -152,6 +154,7 @@ def run_tuning(splits):
 # =========================================================================== final evaluation
 def run_final(splits, best):
     X_train, X_val, X_test, y_train, y_val, y_test = splits
+    clear_stage("final-test")
     rows, curves, objects = [], {}, {}
     for name in MODELS:
         m, pre, model, proba = fit_eval(name, best[name], X_train, y_train, X_test, y_test, return_objects=True)
@@ -216,7 +219,7 @@ def run_final(splits, best):
     _save(fig, "final_ann_learning_curve.png")
 
     # artefacts for the web application (scikit-learn + NumPy only at serving time)
-    models_dir = RESULTS / "models"
+    models_dir = mlcore.MODEL_DIR
     models_dir.mkdir(exist_ok=True)
     for name in ("Logistic Regression", "Random Forest"):
         joblib.dump({"pre": objects[name][0], "model": objects[name][1]}, models_dir / f"{name.lower().replace(' ', '_')}.joblib", compress=3)
@@ -227,6 +230,7 @@ def run_final(splits, best):
 # =========================================================================== E. RQ1
 def run_rq1(dev_X, dev_y, best):
     """RQ1: how does the amount of training data change F1 and training cost for each model?"""
+    clear_stage("RQ1")
     rows = []
     for seed in REPEATS:
         X_tr, X_ev, y_tr, y_ev = train_test_split(dev_X, dev_y, test_size=0.2, stratify=dev_y, random_state=seed)
@@ -267,6 +271,7 @@ def run_rq1(dev_X, dev_y, best):
 # =========================================================================== E. RQ2
 def run_rq2(dev_X, dev_y, best):
     """RQ2: which class-imbalance treatment gives the best trade-off for each model?"""
+    clear_stage("RQ2")
     rows = []
     for seed in REPEATS:
         X_tr, X_ev, y_tr, y_ev = train_test_split(dev_X, dev_y, test_size=0.2, stratify=dev_y, random_state=seed)

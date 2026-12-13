@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Explore sessions{% endblock %}
+{% block content %}
+<h1>Explore real test sessions</h1>
+<p class="lead">Choose one of the {{ '{:,}'.format(n_test) }} held-out test sessions ({{ n_pos }} ended in a purchase). The models never saw these sessions during training. Change one feature and see how the predicted probability of a purchase responds.</p>
+<div class="explorer">
+  <aside class="side" id="controls">
+    <p class="notice">Academic prototype. Predictions describe this dataset only.</p>
+    <label for="x-model">Model</label>
+    <select id="x-model"><option value="all">All three models</option><option>Logistic Regression</option><option>Random Forest</option><option>ANN</option></select>
+    <label>Test sessions to show</label>
+    <div class="radio"><label><input type="radio" name="x-label" value="1" checked> Ended in a purchase</label><label><input type="radio" name="x-label" value="0"> No purchase</label></div>
+    <label for="x-session">Session (<span id="x-available">0</span> available)</label>
+    <select id="x-session"></select>
+    <label for="x-feature">Feature to vary</label>
+    <select id="x-feature">{% for k, v in vary.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select>
+    <label for="x-threshold">Decision threshold: <b id="x-threshold-value">0.50</b></label>
+    <input type="range" id="x-threshold" min="0.1" max="0.9" step="0.01" value="0.5">
+    <p class="hint">A session is flagged as a purchase when the probability is at or above the threshold. Lowering it finds more buyers and raises false alarms.</p>
+  </aside>
+  <section>
+    <div class="grid g4" id="x-stats">
+      <div class="stat"><b id="s-lr">-</b><span>Logistic Regression</span></div>
+      <div class="stat"><b id="s-rf">-</b><span>Random Forest</span></div>
+      <div class="stat"><b id="s-ann">-</b><span>ANN</span></div>
+      <div class="stat"><b id="s-actual">-</b><span>what actually happened</span></div>
+    </div>
+    <p class="keypoint" id="x-verdict"><span>Decision</span><i></i></p>
+    <div class="chart tall"><canvas id="explore-chart" aria-label="Probability of purchase as one feature changes"></canvas></div>
+    <p class="hint" id="x-caption"></p>
+    <h2 style="margin-top:22px">Recorded values of this session</h2>
+    <div class="scroll"><table id="x-inputs"><thead><tr><th>Feature</th><th class="n">Value</th><th>Feature</th><th class="n">Value</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const $ = id => document.getElementById(id);
+const MODELS = ["Logistic Regression", "Random Forest", "ANN"];
+const VARY = {{ vary|tojson }};
+let DATA = null;
+const thresholdLine = {id: "thresholdLine", afterDatasetsDraw(chart) {
+  const {ctx, chartArea: a, scales: {x, y}} = chart; const t = +$("x-threshold").value;
+  ctx.save(); ctx.strokeStyle = "#DC2626"; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(a.left, y.getPixelForValue(t)); ctx.lineTo(a.right, y.getPixelForValue(t)); ctx.stroke();
+  ctx.fillStyle = "#DC2626"; ctx.font = "12px Calibri, sans-serif"; ctx.fillText("threshold " + t.toFixed(2), a.left + 6, y.getPixelForValue(t) - 6);
+  if (DATA) { const px = x.getPixelForValue(DATA.value); ctx.strokeStyle = "#5C6975"; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); ctx.fillStyle = "#5C6975"; ctx.fillText("recorded value", Math.min(px + 6, a.right - 90), a.top + 14); }
+  ctx.restore(); }};
+const chart = new Chart($("explore-chart"), {type: "line", data: {datasets: []}, plugins: [thresholdLine],
+  options: {maintainAspectRatio: false, parsing: false, animation: {duration: 250},
+    scales: {x: {type: "linear", title: {display: true, text: ""}}, y: {min: 0, max: 1, title: {display: true, text: "Predicted probability of purchase"}}}}});
+
+function draw() {
+  if (!DATA) return;
+  const which = $("x-model").value, t = +$("x-threshold").value;
+  $("x-threshold-value").textContent = t.toFixed(2);
+  chart.data.datasets = MODELS.filter(m => which === "all" || which === m).map(m => ({label: m, data: DATA.x.map((v, i) => ({x: v, y: DATA.curve[m][i]})),
+    borderColor: COLOURS[m], backgroundColor: COLOURS[m], pointRadius: 0, borderWidth: 2.5, tension: .15}));
+  chart.options.scales.x.title.text = VARY[DATA.feature][0];
+  chart.update();
+  const p = DATA.probabilities;
+  $("s-lr").textContent = (p["Logistic Regression"] * 100).toFixed(1) + "%"; $("s-rf").textContent = (p["Random Forest"] * 100).toFixed(1) + "%"; $("s-ann").textContent = (p["ANN"] * 100).toFixed(1) + "%";
+  $("s-actual").textContent = DATA.actual ? "Purchase" : "No purchase";
+  const shown = MODELS.filter(m => which === "all" || which === m), votes = shown.filter(m => p[m] >= t).length;
+  const flagged = which === "all" ? votes >= 2 : votes === 1, correct = flagged === !!DATA.actual;
+  $("x-verdict").querySelector("i").textContent = (which === "all" ? votes + " of 3 models flag this session. Majority decision: " : which + " decision: ") + (flagged ? "purchase" : "no purchase") + (correct ? " (correct)." : " (wrong).");
+  $("x-verdict").dataset.flagged = flagged ? "1" : "0";
+  $("x-caption").textContent = "Each line shows how the probability would change if only \u201C" + VARY[DATA.feature][0] + "\u201D were different and everything else in session " + DATA.id + " stayed the same.";
+  const e = Object.entries(DATA.inputs), half = Math.ceil(e.length / 2); let rows = "";
+  for (let i = 0; i < half; i++) { const a = e[i], b = e[i + half]; rows += "<tr><td><b>" + a[0] + "</b></td><td class='n'>" + a[1] + "</td><td><b>" + (b ? b[0] : "") + "</b></td><td class='n'>" + (b ? b[1] : "") + "</td></tr>"; }
+  $("x-inputs").querySelector("tbody").innerHTML = rows;
+}
+async function loadSession() {
+  const id = $("x-session").value; if (id === "") return;
+  DATA = await (await fetch("/api/explore?id=" + id + "&feature=" + $("x-feature").value)).json(); draw();
+}
+async function loadList() {
+  const label = document.querySelector("input[name=x-label]:checked").value;
+  const d = await (await fetch("/api/test-sessions?label=" + label)).json();
+  $("x-available").textContent = d.available;
+  $("x-session").innerHTML = d.ids.map(i => "<option value='" + i + "'>Session " + i + "</option>").join("");
+  await loadSession();
+}
+document.querySelectorAll("input[name=x-label]").forEach(r => r.onchange = loadList);
+$("x-session").onchange = loadSession; $("x-feature").onchange = loadSession;
+$("x-model").onchange = draw; $("x-threshold").oninput = draw;
+window.exploreReady = loadList();
+</script>
+{% endblock %}

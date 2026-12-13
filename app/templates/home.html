@@ -2,7 +2,7 @@
 {% block title %}Overview{% endblock %}
 {% block content %}
 <h1>Can we tell which online shopping sessions will end in a purchase?</h1>
-<p class="lead">This site presents a machine learning study carried out for the SIS 6117 group assignment. It explains the purpose of the study, shows the data and the results as charts, and lets you test the trained models on a session of your own.</p>
+<p class="lead">This site presents a machine learning study carried out for the SIS 6117 group assignment. It explains the purpose of the study, shows the data and the results as charts, and lets you test the trained models, either on real held-out sessions or on a session of your own (<a href="{{ url_for('predict') }}">Try a prediction</a>).</p>
 
 <div class="card" id="purpose">
   <h2 class="label">Purpose of the study</h2>
@@ -34,7 +34,7 @@
     <a class="tile" href="{{ url_for('data_page') }}"><b>1. Explore the data</b><span>Features, class balance, distributions and how the data were prepared.</span></a>
     <a class="tile" href="{{ url_for('models_page') }}"><b>2. See the models</b><span>How each model was built and tuned, and what it relies on.</span></a>
     <a class="tile" href="{{ url_for('research_questions') }}"><b>3. Read the findings</b><span>Interactive charts for both research questions.</span></a>
-    <a class="tile accent" href="{{ url_for('predict') }}"><b>4. Run a test yourself</b><span>Describe a session and get a live prediction from all three models.</span></a>
+    <a class="tile accent" href="{{ url_for('explore') }}"><b>4. Explore real sessions</b><span>Pick a test session, change one value with a slider and watch the three models react.</span></a>
   </div>
 </div>
 

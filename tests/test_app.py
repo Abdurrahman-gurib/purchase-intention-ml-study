@@ -163,8 +163,8 @@ def test_overview_has_introduction_guide_and_interactive_chart(page, base_url):
     assert page.locator("#key-findings li").count() >= 4
     page.wait_for_function("() => window.Chart && Chart.getChart('metric-chart')")
     assert page.evaluate("() => Chart.getChart('metric-chart').data.datasets.map(d => d.label)") == MODELS
-    page.click("#site-guide a.accent")                      # the guide leads to the prediction test
-    assert page.url.endswith("/predict")
+    page.click("#site-guide a.accent")                      # the guide leads to the session explorer
+    assert page.url.endswith("/explore")
 
 
 def test_data_page_explains_dataset_with_charts(page, base_url):
@@ -212,3 +212,48 @@ def test_prediction_result_has_chart_and_instructions(page, base_url):
     values = page.evaluate("() => Chart.getChart('result-chart').data.datasets[0].data")
     assert len(values) == 3 and all(0 <= v <= 1 for v in values)
     page.screenshot(path=SHOTS / "09_prediction_chart.png", full_page=True)
+
+
+def test_explorer_loads_a_real_test_session(page, base_url):
+    page.goto(base_url + "/explore")
+    page.wait_for_function("() => window.exploreReady && window.Chart && Chart.getChart('explore-chart') && Chart.getChart('explore-chart').data.datasets.length === 3")
+    assert page.locator("#x-session option").count() > 50
+    assert page.inner_text("#s-actual") == "Purchase"
+    assert page.inner_text("#s-lr").endswith("%")
+    assert page.locator("#x-inputs tbody tr").count() >= 8
+    assert "Majority decision" in page.inner_text("#x-verdict")
+    page.screenshot(path=SHOTS / "10_explorer.png", full_page=True)
+
+
+def test_explorer_controls_change_the_chart(page, base_url):
+    page.goto(base_url + "/explore")
+    ready = "() => window.Chart && Chart.getChart('explore-chart') && Chart.getChart('explore-chart').data.datasets.length > 0"
+    page.wait_for_function(ready)
+    title = "() => Chart.getChart('explore-chart').options.scales.x.title.text"
+    first = page.evaluate(title)
+    page.select_option("#x-model", "Random Forest")
+    assert page.evaluate("() => Chart.getChart('explore-chart').data.datasets.map(d => d.label)") == ["Random Forest"]
+    page.select_option("#x-feature", "ExitRates")
+    page.wait_for_function("(t) => Chart.getChart('explore-chart').options.scales.x.title.text !== t", arg=first)
+    page.check("input[name=x-label][value='0']")
+    page.wait_for_function("() => document.getElementById('s-actual').textContent === 'No purchase'")
+    page.evaluate("() => { const s = document.getElementById('x-threshold'); s.value = s.min; s.dispatchEvent(new Event('input')); }")
+    low = page.get_attribute("#x-verdict", "data-flagged")
+    page.evaluate("() => { const s = document.getElementById('x-threshold'); s.value = s.max; s.dispatchEvent(new Event('input')); }")
+    high = page.get_attribute("#x-verdict", "data-flagged")
+    assert page.inner_text("#x-threshold-value") == "0.90"
+    rf = float(page.inner_text("#s-rf").rstrip("%")) / 100
+    assert low == ("1" if rf >= 0.1 else "0") and high == ("1" if rf >= 0.9 else "0")
+
+
+def test_explorer_api_validates_and_is_consistent(base_url):
+    ids = get_json(base_url + "/api/test-sessions?label=1")["ids"]
+    d = get_json(base_url + f"/api/explore?id={ids[0]}&feature=PageValues")
+    assert d["actual"] == 1 and set(d["curve"]) == set(MODELS)
+    assert all(len(v) == len(d["x"]) and all(0 <= p <= 1 for p in v) for v in d["curve"].values())
+    for bad in ("/api/explore?id=999999&feature=PageValues", f"/api/explore?id={ids[0]}&feature=Nope"):
+        try:
+            urllib.request.urlopen(base_url + bad, timeout=20)
+            raise AssertionError("expected 400")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400

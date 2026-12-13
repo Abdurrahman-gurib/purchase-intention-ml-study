@@ -71,3 +71,14 @@ button,.btn{display:inline-block;background:var(--accent);color:#fff;border:1px 
 .card ol>li::marker{color:var(--accent);font-weight:700}
 footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:14px 0 30px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+.explorer{display:grid;grid-template-columns:270px minmax(0,1fr);gap:34px;border-top:1px solid var(--line);padding-top:22px}
+.side{position:sticky;top:110px;align-self:start;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:16px}
+.side label{margin-top:14px;font-weight:700;color:var(--title)}
+.side .radio label{font-weight:400;color:var(--ink);margin:4px 0 0;display:flex;gap:8px;align-items:center}
+.side .radio input,.side input[type=range]{width:auto}
+.side input[type=range]{width:100%;accent-color:var(--accent);padding:0;border:0}
+.notice{border-left:3px solid var(--warn);background:#FFFBEB;color:#92400E;padding:8px 10px;font-size:13.5px;margin:0}
+.hint{font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.keypoint i{font-style:normal}
+@media(max-width:860px){.explorer{grid-template-columns:1fr}.side{position:static}}

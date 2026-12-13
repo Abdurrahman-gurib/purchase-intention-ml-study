@@ -129,7 +129,7 @@ def seed_experiment_log():
 # --------------------------------------------------------------------------- models
 class Models:
     def __init__(self):
-        d = RESULTS / "models"
+        d = Path(os.environ.get("MODELS_DIR", ROOT / "models"))
         self.lr = joblib.load(d / "logistic_regression.joblib")
         self.rf = joblib.load(d / "random_forest.joblib")
         self.ann = joblib.load(d / "ann.joblib")
@@ -144,12 +144,32 @@ class Models:
             a = 1.0 / (1.0 + np.exp(-z)) if i == len(pairs) - 1 else np.maximum(z, 0.0)
         return a.ravel()
 
+    def predict_frame(self, X: pd.DataFrame) -> dict:
+        """Probability of purchase for every row of X, from each of the three models."""
+        X = X[FEATURES]
+        return {"Logistic Regression": self.lr["model"].predict_proba(self.lr["pre"].transform(X))[:, 1],
+                "Random Forest": self.rf["model"].predict_proba(self.rf["pre"].transform(X))[:, 1],
+                "ANN": self._ann_forward(self.ann["pre"].transform(X).astype("float32"), self.ann["weights"])}
+
     def predict(self, row: dict) -> dict:
-        X = pd.DataFrame([row])[FEATURES]
-        p_lr = float(self.lr["model"].predict_proba(self.lr["pre"].transform(X))[0, 1])
-        p_rf = float(self.rf["model"].predict_proba(self.rf["pre"].transform(X))[0, 1])
-        p_ann = float(self._ann_forward(self.ann["pre"].transform(X).astype("float32"), self.ann["weights"])[0])
-        return {"Logistic Regression": p_lr, "Random Forest": p_rf, "ANN": p_ann}
+        return {k: float(v[0]) for k, v in self.predict_frame(pd.DataFrame([row])).items()}
+
+
+# Features that can be varied in the explorer: name -> (label, minimum, maximum, integer?)
+VARY = {"PageValues": ("Average page value", 0, 100, False), "ProductRelated": ("Product pages visited", 0, 200, True),
+        "ProductRelated_Duration": ("Time on product pages (s)", 0, 6000, False), "ExitRates": ("Average exit rate", 0, 0.2, False),
+        "BounceRates": ("Average bounce rate", 0, 0.2, False), "Administrative": ("Administrative pages visited", 0, 20, True)}
+
+
+def load_test_sessions() -> pd.DataFrame:
+    """The held-out test sessions written by notebook 02 (data/processed/test.csv)."""
+    path = ROOT / "data" / "processed" / "test.csv"
+    if not path.exists():
+        return pd.DataFrame(columns=FEATURES + ["Revenue"])
+    df = pd.read_csv(path)
+    for col in CATEGORICAL:
+        df[col] = df[col].astype(str)
+    return df.reset_index(drop=True)
 
 
 def parse_inputs(source) -> dict:
@@ -274,6 +294,41 @@ def create_app() -> Flask:
             except ValueError as exc:
                 error = str(exc)
         return render_template("predict.html", fields=FIELDS, values=values, presets=PRESETS, result=result, error=error)
+
+    test_sessions = load_test_sessions()
+
+    @app.get("/explore")
+    def explore():
+        return render_template("explore.html", vary=VARY, n_test=len(test_sessions),
+                               n_pos=int(test_sessions.Revenue.sum()) if len(test_sessions) else 0)
+
+    @app.get("/api/test-sessions")
+    def api_test_sessions():
+        label = request.args.get("label", 1, type=int)
+        ids = test_sessions.index[test_sessions.Revenue == label].tolist()[:200]
+        return jsonify({"label": label, "ids": ids, "available": int((test_sessions.Revenue == label).sum())})
+
+    @app.get("/api/explore")
+    def api_explore():
+        sid = request.args.get("id", type=int)
+        feature = request.args.get("feature", "PageValues")
+        if sid is None or sid not in test_sessions.index or feature not in VARY:
+            return jsonify({"error": "unknown session or feature"}), 400
+        row = test_sessions.loc[sid]
+        _label, lo, hi, is_int = VARY[feature]
+        hi = max(hi, float(row[feature]))
+        grid = np.linspace(lo, hi, 41)
+        if is_int:
+            grid = np.unique(np.round(grid))
+        frame = pd.DataFrame([row[FEATURES]] * len(grid)).reset_index(drop=True)
+        frame[feature] = grid
+        curve = models.predict_frame(frame)
+        now = models.predict_frame(pd.DataFrame([row[FEATURES]]))
+        return jsonify({"id": sid, "actual": int(row.Revenue), "feature": feature, "value": float(row[feature]),
+                        "x": [round(float(v), 4) for v in grid],
+                        "curve": {k: [round(float(v), 4) for v in vals] for k, vals in curve.items()},
+                        "probabilities": {k: round(float(v[0]), 4) for k, v in now.items()},
+                        "inputs": {k: (v.item() if hasattr(v, "item") else v) for k, v in row[FEATURES].items()}})
 
     @app.get("/predictions")
     def predictions():

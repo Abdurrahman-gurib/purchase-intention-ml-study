@@ -18,6 +18,7 @@
     <a href="{{ url_for('models_page') }}" class="{{ 'on' if request.endpoint == 'models_page' }}">Models</a>
     <a href="{{ url_for('research_questions') }}" class="{{ 'on' if request.endpoint == 'research_questions' }}">Research questions</a>
     <a href="{{ url_for('experiments') }}" class="{{ 'on' if request.endpoint == 'experiments' }}">Experiment log</a>
+    <a href="{{ url_for('explore') }}" class="{{ 'on' if request.endpoint == 'explore' }}">Explore sessions</a>
     <a href="{{ url_for('predict') }}" class="{{ 'on' if request.endpoint == 'predict' }}">Try a prediction</a>
     <a href="{{ url_for('predictions') }}" class="{{ 'on' if request.endpoint == 'predictions' }}">Prediction history</a>
   </nav>

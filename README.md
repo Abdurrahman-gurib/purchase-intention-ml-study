@@ -9,21 +9,30 @@ Live application: https://purchase-intention-study.onrender.com (free hosting; t
 1. How does the amount of training data affect the F1 score and the training cost of each model?
 2. Which class-imbalance treatment (none, class weights, random oversampling, SMOTE) gives the best precision-recall trade-off for each model?
 
-## Repository layout
+## Project structure
 
-| Path | Content |
-|---|---|
-| `data/online_shoppers_intention.csv` | Unmodified dataset from the UCI repository (CC BY 4.0) |
-| `src/mlcore.py` | Data cleaning, splitting, preprocessing, the three models, metrics, experiment logging |
-| `src/stages.py` | EDA, tuning, final evaluation, RQ1 and RQ2 experiments, figures |
-| `src/build_notebook.py` | Builds and executes the notebook |
-| `notebooks/ml_assignment.ipynb` | Executed notebook with all outputs |
-| `results/` | Tables, figures, trained models and `experiment_log.csv` |
-| `app/` | Flask web application (results, experiment log, live predictions) |
-| `tests/` | Browser tests (Playwright) |
-| `report/` | Report, slides and experiment log document |
+```
+data/raw/                  unmodified dataset from the UCI repository (CC BY 4.0)
+data/processed/            cleaned table and the train / validation / test splits (written by notebooks 01 and 02)
+notebooks/
+    01_Data_Exploration.ipynb
+    02_Data_Preprocessing.ipynb
+    03_Model_Training.ipynb
+    04_Research_Question_1.ipynb
+    05_Research_Question_2.ipynb
+    06_Final_Evaluation.ipynb
+src/mlcore.py              data handling, the three models, metrics, experiment logging
+src/stages.py              tuning, final evaluation, RQ1 and RQ2 experiments, figures
+models/                    trained models used by the web application
+results/                   tables, figures and experiment_log.csv
+report/                    technical report and experiment log document (with their build scripts)
+presentation/              slides (with their build script)
+documentation/             supporting documents
+app/                       Flask web application
+tests/                     browser tests (Playwright)
+```
 
-## Reproduce the study
+## Run the notebooks in VS Code
 
 Python 3.12 is required.
 
@@ -31,10 +40,15 @@ Python 3.12 is required.
 python -m venv .venv
 .venv\Scripts\activate            # Windows; on macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-python src/build_notebook.py      # about 10 minutes on a laptop CPU
 ```
 
-`FAST=1 python src/build_notebook.py` runs a reduced version in about three minutes. All random seeds are fixed, so the tables in `results/` are reproduced exactly for the two scikit-learn models and to within small numerical differences for the neural network.
+1. Open the project folder in VS Code (File, Open Folder).
+2. Open `notebooks/01_Data_Exploration.ipynb`.
+3. Click **Select Kernel** (top right), choose **Python Environments**, then `.venv`.
+4. Run cells one at a time with Shift+Enter, or press **Run All**.
+5. Continue with notebooks 02 to 06 in order. Notebook 03 writes the selected hyperparameters that 04, 05 and 06 read.
+
+Notebooks 03, 04 and 05 train many models and take one to five minutes each. To rebuild and execute all six from the command line: `python src/build_notebooks.py` (about 10 minutes). All random seeds are fixed, so the tables in `results/` are reproduced.
 
 ## Run the web application
 

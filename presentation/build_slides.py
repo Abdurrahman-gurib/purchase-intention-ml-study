@@ -2,7 +2,7 @@
 
 Layout: white slides, brand mark and course details in the header, navy title with a
 grey subtitle, hairline rules, a "Key point" line and a footer with the slide number.
-Usage: python report/build_slides.py
+Usage: python presentation/build_slides.py
 """
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ from pptx.enum.text import PP_ALIGN
 from pptx.util import Cm, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
-RES, FIG, REP = ROOT / "results", ROOT / "results" / "figures", ROOT / "report"
+RES, FIG, REP = ROOT / "results", ROOT / "results" / "figures", ROOT / "presentation"
 URL = "https://purchase-intention-study.onrender.com"
 BRAND = "Purchase Intent Study"
 GROUP = "Group [number]"
@@ -297,13 +297,13 @@ for i, (a, b, c) in enumerate(boxes):
         text(s, x + bw + 0.2, 5.7, 0.8, 0.7, "→", size=16, colour=MUTED)
 label(s, MX, 8.4, "Quality checks")
 text(s, MX, 9.15, 20.2, 6, [
-    "16 end-to-end browser tests (Playwright, Chromium) run against PostgreSQL, locally and on the deployed site.",
+    "19 end-to-end browser tests (Playwright, Chromium) run against PostgreSQL, locally and on the deployed site.",
     "The tests cover every page, the charts, the log filter, the prediction form, the JSON API, input validation and persistence.",
     "The tests caught a real defect: log rows of unequal width. The logger was fixed and the whole study re-run.",
     "Source code is on GitHub; each push to main is deployed automatically."], size=12.5, colour=INK, gap=7)
 label(s, 23.0, 4.7, "Reported evidence")
 big_number(s, 23.0, 5.5, f"{len(log)}", "model fits logged", w=9.5)
-big_number(s, 23.0, 7.0, "16 / 16", "browser tests passing", w=9.5)
+big_number(s, 23.0, 7.0, "19 / 19", "browser tests passing", w=9.5)
 big_number(s, 23.0, 8.5, "3", "models served live", w=9.5)
 big_number(s, 23.0, 10.0, "2", "database tables", w=9.5)
 text(s, 23.0, 11.9, 9.5, 3, ["Free hosting: the first request after a pause can take up to a minute.", "The application is a demonstration; it is not part of the experimental results."], size=10, colour=MUTED, gap=6)

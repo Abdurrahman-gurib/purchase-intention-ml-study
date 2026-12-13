@@ -27,7 +27,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "online_shoppers_intention.csv"
+DATA = ROOT / "data" / "raw" / "online_shoppers_intention.csv"
+PROCESSED = ROOT / "data" / "processed"
+MODEL_DIR = ROOT / "models"
 RESULTS = ROOT / "results"
 FIGURES = RESULTS / "figures"
 LOG_PATH = RESULTS / "experiment_log.csv"
@@ -214,6 +216,20 @@ def log_trial(stage, model, params, metrics, note="", strategy="none", seed=SEED
         row.update({k: v for k, v in extra.items() if k in row})
     pd.DataFrame([row], columns=LOG_COLUMNS).to_csv(LOG_PATH, mode="a", index=False, header=not LOG_PATH.exists())
     return row
+
+
+def clear_stage(*stages):
+    """Remove earlier rows of the given stages from the log, so re-running a notebook does not duplicate trials."""
+    if LOG_PATH.exists():
+        log = pd.read_csv(LOG_PATH)
+        log[~log.stage.isin(stages)].to_csv(LOG_PATH, index=False)
+
+
+def load_best() -> dict:
+    """Hyperparameters selected in notebook 03 (results/best_params.json)."""
+    best = json.loads((RESULTS / "best_params.json").read_text())
+    best["ANN"]["hidden"] = tuple(best["ANN"]["hidden"])
+    return best
 
 
 def reset_outputs():
