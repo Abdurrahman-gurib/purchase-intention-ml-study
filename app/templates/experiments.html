@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Experiment log{% endblock %}
+{% block content %}
+<h1>Experiment log</h1>
+<p class="lead">Every model fit made during the study, in the order it was run, with its parameters and scores. The log is stored in the database and can be downloaded as a CSV file.</p>
+<div class="card">
+  <form method="get" class="row" id="log-filter">
+    <div><label for="stage">Stage</label><select name="stage" id="stage"><option value="">All stages</option>{% for s in stages %}<option value="{{ s }}" {{ 'selected' if s == stage }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label for="model">Model</label><select name="model" id="model"><option value="">All models</option>{% for m in names %}<option value="{{ m }}" {{ 'selected' if m == model }}>{{ m }}</option>{% endfor %}</select></div>
+    <div style="align-self:end"><button type="submit">Filter</button></div>
+    <div style="align-self:end"><a class="btn ghost" href="{{ url_for('download_log') }}">Download CSV</a></div>
+    <div style="align-self:end;margin-left:auto"><span class="tag" id="log-count">{{ total }} trials</span></div>
+  </form>
+</div>
+<div class="card scroll"><table id="log-table">
+  <thead><tr><th>#</th><th>Time</th><th>Stage</th><th>Model</th><th>Treatment</th><th class="n">Seed</th><th class="n">Train n</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">PR AUC</th><th class="n">Fit (s)</th><th>Parameters</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.id }}</td><td>{{ r.timestamp.replace('T', ' ') }}</td><td>{{ r.stage }}</td><td>{{ r.model }}</td><td>{{ r.strategy.replace('_', ' ') }}</td><td class="n">{{ r.seed }}</td><td class="n">{{ r.n_train or '' }}</td><td class="n">{{ '%.3f' % r.precision }}</td><td class="n">{{ '%.3f' % r.recall }}</td><td class="n">{{ '%.3f' % r.f1 }}</td><td class="n">{{ '%.3f' % r.pr_auc }}</td><td class="n">{{ '%.2f' % r.fit_seconds if r.fit_seconds is not none else '' }}</td><td><code>{{ r.params }}</code></td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="row">
+  {% if page > 1 %}<a class="btn ghost" id="prev" href="{{ url_for('experiments', stage=stage, model=model, page=page - 1) }}">Previous</a>{% endif %}
+  <span class="tag">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn ghost" id="next" href="{{ url_for('experiments', stage=stage, model=model, page=page + 1) }}">Next</a>{% endif %}
+</div>
+{% endblock %}

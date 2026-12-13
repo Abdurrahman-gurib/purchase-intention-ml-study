@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Try a prediction{% endblock %}
+{% block content %}
+<h1>Try a prediction</h1>
+<p class="lead">Describe a shopping session and the three tuned models each estimate the probability that it ends in a purchase. The final decision is a majority vote at a threshold of 0.5. Each request is saved to the database.</p>
+<div class="card row">
+  <span class="tag">Examples</span>
+  {% for key, p in presets.items() %}<a class="btn ghost" data-preset="{{ key }}" href="{{ url_for('predict', preset=key) }}">{{ p.label }}</a>{% endfor %}
+</div>
+{% if error %}<div class="error" id="error">{{ error }}</div>{% endif %}
+{% if result %}
+<div class="card" id="result">
+  <h2>Result (prediction no. {{ result.id }})</h2>
+  <p class="verdict {{ 'yes' if result.decision == 'Purchase' else 'no' }}" id="decision">{{ result.decision }}</p>
+  <p class="lead">{{ result.votes_for_purchase }} of 3 models predict a purchase.</p>
+  <div class="grid g3">
+    {% for name, colour in [('Logistic Regression', 'var(--lr)'), ('Random Forest', 'var(--rf)'), ('ANN', 'var(--ann)')] %}
+    <div><b>{{ name }}</b><div class="stat"><b data-model="{{ name }}">{{ '%.1f' % (result.probabilities[name] * 100) }}%</b><span>probability of purchase</span></div><div class="bar"><i style="width:{{ result.probabilities[name] * 100 }}%;background:{{ colour }}"></i></div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+<form method="post" class="card" id="predict-form">
+  <div class="grid g3">
+  {% for name, label, kind, default, extra in fields %}
+    <div><label for="{{ name }}">{{ label }}</label>
+    {% if kind == 'choice' %}<select name="{{ name }}" id="{{ name }}">{% for o in extra %}<option value="{{ o }}" {{ 'selected' if values[name]|string == o }}>{{ 'Yes' if name == 'Weekend' and o == '1' else 'No' if name == 'Weekend' else o.replace('_', ' ') }}</option>{% endfor %}</select>
+    {% else %}<input type="number" name="{{ name }}" id="{{ name }}" value="{{ values[name] }}" min="0" step="{{ '1' if kind == 'int' else 'any' }}" required {% if extra %}title="{{ extra }}"{% endif %}>{% endif %}</div>
+  {% endfor %}
+  </div>
+  <div class="row" style="margin-top:16px"><button type="submit" id="submit">Predict</button><a class="btn ghost" href="{{ url_for('predict') }}">Reset</a></div>
+</form>
+{% endblock %}

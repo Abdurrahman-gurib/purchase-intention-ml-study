@@ -1,0 +1,9 @@
+{
+  "rows_raw": 12330,
+  "duplicates_removed": 125,
+  "rows_clean": 12205,
+  "input_features": 17,
+  "missing_values": 0,
+  "positive_sessions": 1908,
+  "positive_rate": 0.15632937320770177
+}

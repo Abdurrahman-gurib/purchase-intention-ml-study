@@ -1,0 +1,9 @@
+# Runtime dependencies of the web application (used by Render)
+flask==3.0.3
+gunicorn==23.0.0
+sqlalchemy==2.0.36
+psycopg[binary]==3.2.3
+pandas==2.2.3
+numpy==1.26.4
+scikit-learn==1.5.2
+joblib==1.4.2

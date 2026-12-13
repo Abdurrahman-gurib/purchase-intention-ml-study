@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Research questions{% endblock %}
+{% block content %}
+<h1>Research questions</h1>
+<p class="lead">Both questions were answered with controlled experiments on the development data (training plus validation sets), repeated over several random splits. Hyperparameters were fixed at the tuned values so that only the factor under study varied.</p>
+<div class="card">
+  <h2>RQ1. How does the amount of training data affect the F1 score and the training cost of each model?</h2>
+  <figure><img src="{{ url_for('figure', name='rq1_learning_curves.png') }}" alt="F1 and fit time against training-set size"></figure>
+  <div class="scroll"><table id="rq1-table"><thead><tr><th>Model</th><th class="n">Training fraction</th><th class="n">Training sessions</th><th class="n">Mean F1</th><th class="n">SD</th><th class="n">Mean recall</th><th class="n">Mean fit time (s)</th></tr></thead>
+  <tbody>{% for r in rq1 %}<tr><td>{{ r.model }}</td><td class="n">{{ '%.0f' % (r.train_fraction * 100) }}%</td><td class="n">{{ '{:,.0f}'.format(r.n_train) }}</td><td class="n">{{ '%.3f' % r.f1_mean }}</td><td class="n">{{ '%.3f' % r.f1_sd }}</td><td class="n">{{ '%.3f' % r.recall_mean }}</td><td class="n">{{ '%.2f' % r.fit_seconds_mean }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="card">
+  <h2>RQ2. Which class-imbalance treatment gives the best precision-recall trade-off for each model?</h2>
+  <figure><img src="{{ url_for('figure', name='rq2_imbalance.png') }}" alt="Precision, recall and F1 by imbalance treatment"></figure>
+  <div class="scroll"><table id="rq2-table"><thead><tr><th>Model</th><th>Treatment</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">PR AUC</th></tr></thead>
+  <tbody>{% for r in rq2 %}<tr><td>{{ r.model }}</td><td>{{ r.strategy.replace('_', ' ') }}</td><td class="n">{{ '%.3f' % r.precision_mean }}</td><td class="n">{{ '%.3f' % r.recall_mean }}</td><td class="n">{{ '%.3f' % r.f1_mean }}</td><td class="n">{{ '%.3f' % r.pr_auc_mean }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if tests %}<h2 style="margin-top:18px">Paired t-tests on F1 against no treatment</h2>
+  <div class="scroll"><table><thead><tr><th>Model</th><th>Treatment</th><th class="n">Mean change in F1</th><th class="n">t</th><th class="n">p</th></tr></thead>
+  <tbody>{% for r in tests %}<tr><td>{{ r.model }}</td><td>{{ r.strategy.replace('_', ' ') }}</td><td class="n">{{ '%+.3f' % r.mean_change }}</td><td class="n">{{ '%.2f' % r.t }}</td><td class="n">{{ '%.4f' % r.p_value }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</div>
+{% endblock %}

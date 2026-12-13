@@ -1,0 +1,22 @@
+# Render blueprint: one web service and one PostgreSQL database.
+databases:
+  - name: purchase-intention-db
+    plan: free
+    databaseName: purchase_intention
+    user: study
+
+services:
+  - type: web
+    name: purchase-intention-study
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app.app:app --workers 1 --threads 4 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: DATABASE_URL
+        fromDatabase:
+          name: purchase-intention-db
+          property: connectionString

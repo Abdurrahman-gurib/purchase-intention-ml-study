@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+app/local.db
+data/uci468.zip
+results/experiment_log_previous_*.csv
+.pytest_cache/
+tests/screenshots/
+~$*
+results_fast/

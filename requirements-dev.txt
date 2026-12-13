@@ -1,0 +1,14 @@
+# Everything needed to reproduce the study, the notebook and the tests
+-r requirements.txt
+tensorflow-cpu==2.17.1
+imbalanced-learn==0.12.4
+matplotlib
+seaborn
+scipy
+nbformat
+nbclient
+ipykernel
+pytest
+playwright
+python-docx
+python-pptx

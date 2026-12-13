@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Prediction history{% endblock %}
+{% block content %}
+<h1>Prediction history</h1>
+<p class="lead">The most recent requests made through the form or the JSON API, read back from the database. <span class="tag" id="pred-count">{{ total }} stored</span></p>
+<div class="card scroll"><table id="pred-table">
+  <thead><tr><th>#</th><th>Time (UTC)</th><th>Decision</th><th class="n">Logistic Regression</th><th class="n">Random Forest</th><th class="n">ANN</th><th class="n">Product pages</th><th class="n">Page value</th><th>Month</th><th>Visitor</th></tr></thead>
+  <tbody>{% for r in rows %}{% set i = loads(r.inputs) %}<tr><td>{{ r.id }}</td><td>{{ r.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td><b>{{ r.decision }}</b></td><td class="n">{{ '%.3f' % r.p_logistic }}</td><td class="n">{{ '%.3f' % r.p_forest }}</td><td class="n">{{ '%.3f' % r.p_ann }}</td><td class="n">{{ i.ProductRelated }}</td><td class="n">{{ i.PageValues }}</td><td>{{ i.Month }}</td><td>{{ i.VisitorType.replace('_', ' ') }}</td></tr>{% else %}<tr><td colspan="10">No predictions yet. Use the prediction form to create one.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<p class="lead">Three models were built to predict whether an online shopping session ends in a purchase: Logistic Regression, a Random Forest and a feedforward neural network. This site presents the results, the complete experiment log and a live prediction form.</p>
+<div class="card grid g4" id="dataset-stats">
+  <div class="stat"><b>{{ '{:,}'.format(eda.rows_clean) }}</b><span>sessions after cleaning</span></div>
+  <div class="stat"><b>{{ eda.input_features }}</b><span>input features</span></div>
+  <div class="stat"><b>{{ '%.1f' % (eda.positive_rate * 100) }}%</b><span>sessions ending in a purchase</span></div>
+  <div class="stat"><b>{{ eda.duplicates_removed }}</b><span>duplicate rows removed</span></div>
+</div>
+<div class="card">
+  <h2>Test-set performance of the tuned models</h2>
+  <div class="scroll"><table id="final-table">
+    <thead><tr><th>Model</th><th class="n">Accuracy</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">ROC AUC</th><th class="n">PR AUC</th><th class="n">Fit time (s)</th><th>Selected hyperparameters</th></tr></thead>
+    <tbody>{% for r in final %}<tr><td><b>{{ r.model }}</b></td><td class="n">{{ '%.3f' % r.accuracy }}</td><td class="n">{{ '%.3f' % r.precision }}</td><td class="n">{{ '%.3f' % r.recall }}</td><td class="n">{{ '%.3f' % r.f1 }}</td><td class="n">{{ '%.3f' % r.roc_auc }}</td><td class="n">{{ '%.3f' % r.pr_auc }}</td><td class="n">{{ '%.2f' % r.fit_seconds }}</td><td><code>{{ best[r.model] }}</code></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="lead" style="margin-top:10px">The test set (15% of the data) was used once, after all tuning and both research-question experiments were complete.</p>
+</div>
+<div class="grid g2">
+  <div class="card"><figure><img src="{{ url_for('figure', name='final_confusion_matrices.png') }}" alt="Confusion matrices of the three models on the test set"><figcaption>Confusion matrices on the test set.</figcaption></figure></div>
+  <div class="card"><figure><img src="{{ url_for('figure', name='final_roc_pr.png') }}" alt="ROC and precision-recall curves"><figcaption>ROC and precision-recall curves on the test set.</figcaption></figure></div>
+  <div class="card"><figure><img src="{{ url_for('figure', name='eda_class_balance.png') }}" alt="Class balance"><figcaption>The target is imbalanced, which motivates research question 2.</figcaption></figure></div>
+  <div class="card"><figure><img src="{{ url_for('figure', name='final_rf_importance.png') }}" alt="Random Forest feature importance"><figcaption>Features the Random Forest relies on most.</figcaption></figure></div>
+</div>
+{% endblock %}

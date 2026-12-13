@@ -1,0 +1,294 @@
+"""Web application for the SIS 6117 group assignment.
+
+Shows the study results, the full experiment log and a live prediction form.
+The experiment log and every prediction are stored in PostgreSQL (DATABASE_URL);
+without that variable the app falls back to a local SQLite file for development.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory, url_for
+from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine, func, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = Path(os.environ.get("RESULTS_DIR", ROOT / "results"))
+FIGURES = RESULTS / "figures"
+
+SKEWED = ["Administrative", "Administrative_Duration", "Informational", "Informational_Duration",
+          "ProductRelated", "ProductRelated_Duration", "PageValues"]
+NUMERIC = ["BounceRates", "ExitRates", "SpecialDay"]
+CATEGORICAL = ["Month", "OperatingSystems", "Browser", "Region", "TrafficType", "VisitorType"]
+FEATURES = SKEWED + NUMERIC + CATEGORICAL + ["Weekend"]
+
+FIELDS = [
+    # name, label, kind, default, help / options
+    ("Administrative", "Administrative pages visited", "int", 2, "Account and settings pages"),
+    ("Administrative_Duration", "Time on administrative pages (s)", "float", 40, ""),
+    ("Informational", "Informational pages visited", "int", 0, "Contact, about and policy pages"),
+    ("Informational_Duration", "Time on informational pages (s)", "float", 0, ""),
+    ("ProductRelated", "Product pages visited", "int", 18, ""),
+    ("ProductRelated_Duration", "Time on product pages (s)", "float", 600, ""),
+    ("BounceRates", "Average bounce rate of pages visited", "float", 0.003, "Between 0 and 0.2"),
+    ("ExitRates", "Average exit rate of pages visited", "float", 0.025, "Between 0 and 0.2"),
+    ("PageValues", "Average page value", "float", 0, "Google Analytics page value; 0 for most sessions"),
+    ("SpecialDay", "Closeness to a special day", "float", 0, "0 to 1"),
+    ("Month", "Month", "choice", "Nov", ["Feb", "Mar", "May", "June", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]),
+    ("VisitorType", "Visitor type", "choice", "Returning_Visitor", ["Returning_Visitor", "New_Visitor", "Other"]),
+    ("OperatingSystems", "Operating system code", "choice", "2", [str(i) for i in range(1, 9)]),
+    ("Browser", "Browser code", "choice", "2", [str(i) for i in range(1, 14)]),
+    ("Region", "Region code", "choice", "1", [str(i) for i in range(1, 10)]),
+    ("TrafficType", "Traffic source code", "choice", "2", [str(i) for i in range(1, 21)]),
+    ("Weekend", "Weekend session", "choice", "0", ["0", "1"]),
+]
+PRESETS = {
+    "browsing": {"label": "Short browsing session", "values": {"Administrative": 0, "Administrative_Duration": 0, "ProductRelated": 4,
+                 "ProductRelated_Duration": 60, "BounceRates": 0.05, "ExitRates": 0.1, "PageValues": 0, "Month": "May"}},
+    "engaged": {"label": "Engaged session, no page value", "values": {"Administrative": 4, "Administrative_Duration": 90, "ProductRelated": 45,
+                "ProductRelated_Duration": 1800, "BounceRates": 0.002, "ExitRates": 0.015, "PageValues": 0, "Month": "Nov"}},
+    "intent": {"label": "High-intent session", "values": {"Administrative": 3, "Administrative_Duration": 70, "ProductRelated": 38,
+               "ProductRelated_Duration": 1500, "BounceRates": 0.0, "ExitRates": 0.012, "PageValues": 35, "Month": "Nov",
+               "VisitorType": "New_Visitor"}},
+}
+
+
+# --------------------------------------------------------------------------- database
+class Base(DeclarativeBase):
+    pass
+
+
+class ExperimentRun(Base):
+    __tablename__ = "experiment_runs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    timestamp: Mapped[str] = mapped_column(String(32))
+    stage: Mapped[str] = mapped_column(String(32), index=True)
+    model: Mapped[str] = mapped_column(String(40), index=True)
+    strategy: Mapped[str] = mapped_column(String(32))
+    seed: Mapped[int] = mapped_column(Integer)
+    params: Mapped[str] = mapped_column(Text)
+    train_fraction: Mapped[float | None] = mapped_column(Float, nullable=True)
+    n_train: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    accuracy: Mapped[float] = mapped_column(Float)
+    precision: Mapped[float] = mapped_column(Float)
+    recall: Mapped[float] = mapped_column(Float)
+    f1: Mapped[float] = mapped_column(Float)
+    roc_auc: Mapped[float] = mapped_column(Float)
+    pr_auc: Mapped[float] = mapped_column(Float)
+    fit_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    inputs: Mapped[str] = mapped_column(Text)
+    p_logistic: Mapped[float] = mapped_column(Float)
+    p_forest: Mapped[float] = mapped_column(Float)
+    p_ann: Mapped[float] = mapped_column(Float)
+    decision: Mapped[str] = mapped_column(String(20))
+
+
+def database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "")
+    if not url:
+        return f"sqlite:///{ROOT / 'app' / 'local.db'}"
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
+engine = create_engine(database_url(), pool_pre_ping=True)
+
+
+def seed_experiment_log():
+    """Load results/experiment_log.csv into the database once."""
+    Base.metadata.create_all(engine)
+    path = RESULTS / "experiment_log.csv"
+    with Session(engine) as s:
+        if s.scalar(select(func.count(ExperimentRun.id))) or not path.exists():
+            return
+        df = pd.read_csv(path)
+        cols = {c.name for c in ExperimentRun.__table__.columns} - {"id"}
+        for rec in df.to_dict("records"):
+            row = {k: (None if pd.isna(v) else v) for k, v in rec.items() if k in cols}
+            row.setdefault("note", "")
+            s.add(ExperimentRun(**row))
+        s.commit()
+
+
+# --------------------------------------------------------------------------- models
+class Models:
+    def __init__(self):
+        d = RESULTS / "models"
+        self.lr = joblib.load(d / "logistic_regression.joblib")
+        self.rf = joblib.load(d / "random_forest.joblib")
+        self.ann = joblib.load(d / "ann.joblib")
+
+    @staticmethod
+    def _ann_forward(x, weights):
+        """Forward pass of the trained network: ReLU hidden layers, sigmoid output."""
+        a = x
+        pairs = list(zip(weights[0::2], weights[1::2]))
+        for i, (w, b) in enumerate(pairs):
+            z = a @ w + b
+            a = 1.0 / (1.0 + np.exp(-z)) if i == len(pairs) - 1 else np.maximum(z, 0.0)
+        return a.ravel()
+
+    def predict(self, row: dict) -> dict:
+        X = pd.DataFrame([row])[FEATURES]
+        p_lr = float(self.lr["model"].predict_proba(self.lr["pre"].transform(X))[0, 1])
+        p_rf = float(self.rf["model"].predict_proba(self.rf["pre"].transform(X))[0, 1])
+        p_ann = float(self._ann_forward(self.ann["pre"].transform(X).astype("float32"), self.ann["weights"])[0])
+        return {"Logistic Regression": p_lr, "Random Forest": p_rf, "ANN": p_ann}
+
+
+def parse_inputs(source) -> dict:
+    row = {}
+    for name, _label, kind, default, _extra in FIELDS:
+        raw = source.get(name, default)
+        try:
+            if kind == "int":
+                row[name] = max(0, int(float(raw)))
+            elif kind == "float":
+                row[name] = max(0.0, float(raw))
+            else:
+                options = _extra
+                value = str(raw)
+                if value not in options:
+                    raise ValueError(f"{name}: '{value}' is not a valid option")
+                row[name] = int(value) if name == "Weekend" else value
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid value for {name}: {raw!r}") from exc
+    return row
+
+
+def read_json(name, default):
+    path = RESULTS / name
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def read_csv(name):
+    path = RESULTS / name
+    return pd.read_csv(path) if path.exists() else pd.DataFrame()
+
+
+# --------------------------------------------------------------------------- application
+def create_app() -> Flask:
+    app = Flask(__name__)
+    seed_experiment_log()
+    models = Models()
+
+    @app.context_processor
+    def inject():
+        return {"db_kind": engine.dialect.name}
+
+    @app.get("/")
+    def home():
+        final = read_csv("final_test_results.csv")
+        return render_template("home.html", eda=read_json("eda_summary.json", {}), final=final.to_dict("records"),
+                               best=read_json("best_params.json", {}))
+
+    @app.get("/research-questions")
+    def research_questions():
+        rq1 = read_csv("rq1_summary.csv")
+        rq2 = read_csv("rq2_summary.csv")
+        tests = read_csv("rq2_paired_tests.csv")
+        return render_template("rq.html", rq1=rq1.to_dict("records"), rq2=rq2.to_dict("records"),
+                               tests=tests[tests.metric == "f1"].to_dict("records") if len(tests) else [])
+
+    @app.get("/experiments")
+    def experiments():
+        stage, model = request.args.get("stage", ""), request.args.get("model", "")
+        page = max(1, request.args.get("page", 1, type=int))
+        per_page = 25
+        with Session(engine) as s:
+            q = select(ExperimentRun)
+            if stage:
+                q = q.where(ExperimentRun.stage == stage)
+            if model:
+                q = q.where(ExperimentRun.model == model)
+            total = s.scalar(select(func.count()).select_from(q.subquery()))
+            rows = s.scalars(q.order_by(ExperimentRun.id).offset((page - 1) * per_page).limit(per_page)).all()
+            stages = s.scalars(select(ExperimentRun.stage).distinct().order_by(ExperimentRun.stage)).all()
+            names = s.scalars(select(ExperimentRun.model).distinct().order_by(ExperimentRun.model)).all()
+        return render_template("experiments.html", rows=rows, total=total, page=page, pages=max(1, -(-total // per_page)),
+                               stage=stage, model=model, stages=stages, names=names)
+
+    @app.route("/predict", methods=["GET", "POST"])
+    def predict():
+        values = {name: default for name, _l, _k, default, _e in FIELDS}
+        preset = request.args.get("preset")
+        if preset in PRESETS:
+            values.update(PRESETS[preset]["values"])
+        result, error = None, None
+        if request.method == "POST":
+            values.update(request.form.to_dict())
+            try:
+                row = parse_inputs(request.form)
+                result = store_prediction(models, row)
+            except ValueError as exc:
+                error = str(exc)
+        return render_template("predict.html", fields=FIELDS, values=values, presets=PRESETS, result=result, error=error)
+
+    @app.get("/predictions")
+    def predictions():
+        with Session(engine) as s:
+            rows = s.scalars(select(Prediction).order_by(Prediction.id.desc()).limit(50)).all()
+            total = s.scalar(select(func.count(Prediction.id)))
+        return render_template("predictions.html", rows=rows, total=total, loads=json.loads)
+
+    @app.post("/api/predict")
+    def api_predict():
+        try:
+            row = parse_inputs(request.get_json(force=True, silent=True) or {})
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify(store_prediction(models, row))
+
+    @app.get("/api/health")
+    def health():
+        with Session(engine) as s:
+            runs = s.scalar(select(func.count(ExperimentRun.id)))
+            preds = s.scalar(select(func.count(Prediction.id)))
+        return jsonify({"status": "ok", "database": engine.dialect.name, "experiment_runs": runs, "predictions": preds})
+
+    @app.get("/figures/<path:name>")
+    def figure(name):
+        if not (FIGURES / name).exists():
+            abort(404)
+        return send_from_directory(FIGURES, name, max_age=3600)
+
+    @app.get("/download/experiment-log")
+    def download_log():
+        return send_from_directory(RESULTS, "experiment_log.csv", as_attachment=True)
+
+    return app
+
+
+def store_prediction(models: Models, row: dict) -> dict:
+    probs = models.predict(row)
+    votes = sum(p >= 0.5 for p in probs.values())
+    decision = "Purchase" if votes >= 2 else "No purchase"
+    with Session(engine) as s:
+        rec = Prediction(created_at=datetime.now(timezone.utc), inputs=json.dumps(row), p_logistic=probs["Logistic Regression"],
+                         p_forest=probs["Random Forest"], p_ann=probs["ANN"], decision=decision)
+        s.add(rec)
+        s.commit()
+        pid = rec.id
+    return {"id": pid, "probabilities": {k: round(v, 4) for k, v in probs.items()}, "votes_for_purchase": int(votes), "decision": decision}
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
