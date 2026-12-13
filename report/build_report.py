@@ -374,8 +374,11 @@ for r in refs:
 # --------------------------------------------------------------------------- appendices
 doc.add_page_break()
 H1("Appendix A. Group contribution statement")
-para("To be completed and signed by the group before submission.", italic=True)
-table(["Member (name, student ID)", "Sections of the work", "Share (%)", "Signature"], [[n, "", "", ""] for n in ("Abdurrahman", "Mishal", "Sooklal", "Luqman Thuposee")], "Contribution of each member.", widths=[5.0, 6.6, 2.0, 3.0])
+para("Each member was responsible for the sections listed below, with the AI assistance declared in Appendix C. To be signed by each member before submission.")
+table(["Member (name, student ID)", "Sections of the work", "Share (%)", "Signature"], [["Abdurrahman", "Dataset selection, exploratory data analysis and preprocessing (Sections 1 and 2); presentation slides 2 and 3", "25", ""],
+     ["Mishal", "The three models, hyperparameter tuning and final test evaluation (Sections 3 and 4); presentation slides 4 and 5", "25", ""],
+     ["Sooklal", "Experiments and analysis for research questions 1 and 2 (Sections 5 and 6); presentation slides 6 and 7", "25", ""],
+     ["Luqman Thuposee", "Critical discussion and limitations (Section 7), web application and testing; presentation slides 8 and 9", "25", ""]], "Contribution of each member.", widths=[5.0, 6.6, 2.0, 3.0])
 H1("Appendix B. Reproducibility, software and testing")
 bullets([
     ("Code.", "Six numbered notebooks in notebooks/ (01 data exploration, 02 preprocessing, 03 model training and tuning, 04 research question 1, 05 research question 2, 06 final evaluation), which can be run cell by cell in order. They call src/mlcore.py (data handling, models, metrics, logging) and src/stages.py (experiments and figures). Running python src/build_notebooks.py executes all six and regenerates every table and figure. All random seeds are fixed."),
@@ -384,7 +387,15 @@ bullets([
     ("Demonstration application.", "A small Flask application presents the results and the experiment log and returns live predictions from the three trained models. A session explorer lets the reader pick a held-out test session, vary one feature and move the decision threshold to see how each model responds. It is deployed at https://purchase-intention-study.onrender.com and stores the log and every prediction in PostgreSQL. It is tested end to end in a headless Chromium browser with Playwright (19 tests covering the pages, the interactive charts, the session explorer, the log filter, the prediction form, the JSON API, input validation and database persistence); the tests pass both locally and against the deployed instance. Source code: https://github.com/Abdurrahman-gurib/purchase-intention-ml-study"),
 ])
 H1("Appendix C. Declaration of tools used")
-para("[Complete this declaration according to the University's rules on the use of generative AI before submission. State which tools were used and for what purpose, for example code scaffolding, testing or language editing, and confirm that all results were produced by running the code in the repository and were checked by the group.]", italic=True)
+para("The group used a generative AI coding assistant, Claude Code (Anthropic), throughout this assignment. In line with the University's rules on academic integrity, its use is declared in full below.")
+bullets([
+    ("Code.", "The assistant wrote the Python modules in src/, the six notebooks, the Flask web application and the Playwright tests, working from the assignment brief and the group's instructions."),
+    ("Experiments.", "The assistant ran the tuning, research-question and final-test experiments on a group member's computer. Every number, table and figure in this report was produced by executing the code in the repository; none was written or estimated by the tool. The experiment log records each run."),
+    ("Dataset and research questions.", "The assistant proposed the dataset and the wording of the two research questions, which the group adopted."),
+    ("Report and slides.", "The assistant drafted the text of this report, the experiment log document and the presentation slides from the experimental results, and produced their layout."),
+    ("Deployment.", "The assistant prepared the Render configuration and verified the deployed application with the browser tests. A group member created the deployment."),
+])
+para("No other generative AI tool was used. The group members remain responsible for the content of this submission.")
 
 doc.save(OUT)
 print("saved", OUT)
