@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 RES, FIG = ROOT / "results", ROOT / "results" / "figures"
 OUT = ROOT / "report" / "ML_Group_Assignment_Report.docx"
-NAVY = RGBColor(0x1F, 0x3A, 0x5F)
+NAVY = RGBColor(0x21, 0x3C, 0x59)
+DEEP, INKC, MUTED, ACCENT = RGBColor(0x0F, 0x1B, 0x2D), RGBColor(0x1F, 0x2A, 0x37), RGBColor(0x5C, 0x69, 0x75), RGBColor(0x24, 0x57, 0xD6)
 
 eda = json.loads((RES / "eda_summary.json").read_text())
 best = json.loads((RES / "best_params.json").read_text())
@@ -55,12 +56,15 @@ sec.left_margin = sec.right_margin = Cm(2.2)
 sec.top_margin = sec.bottom_margin = Cm(2.0)
 normal = doc.styles["Normal"]
 normal.font.name, normal.font.size = "Calibri", Pt(10.5)
+normal.font.color.rgb = INKC
 normal.paragraph_format.space_after = Pt(5)
 normal.paragraph_format.line_spacing = 1.08
-for lvl, size in ((1, 14), (2, 11.5)):
+for lvl, size in ((1, 16), (2, 11.5)):
     st = doc.styles[f"Heading {lvl}"]
     st.font.name, st.font.size, st.font.bold, st.font.color.rgb = "Calibri", Pt(size), True, NAVY
-    st.paragraph_format.space_before, st.paragraph_format.space_after = Pt(10 if lvl == 1 else 7), Pt(4)
+    st.paragraph_format.space_before, st.paragraph_format.space_after = Pt(14 if lvl == 1 else 8), Pt(4)
+    if lvl == 2:
+        st.font.color.rgb = ACCENT
     st.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
 counters = {"Table": 0, "Figure": 0}
 
@@ -99,45 +103,59 @@ def caption(kind, text):
     r.font.size = Pt(9.5)
     r2_ = p.add_run(text)
     r2_.font.size = Pt(9.5)
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r2_.font.color.rgb = MUTED
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p.paragraph_format.space_after = Pt(8)
     return counters[kind]
 
 
-def shade(cell, colour):
+def borders(cell, bottom="D9DEE5", size=4):
+    """Hairline under the cell and no other borders, as in the presentation."""
     tc = cell._tc.get_or_add_tcPr()
-    shd = OxmlElement("w:shd")
-    shd.set(qn("w:val"), "clear"); shd.set(qn("w:color"), "auto"); shd.set(qn("w:fill"), colour)
-    tc.append(shd)
+    el = OxmlElement("w:tcBorders")
+    for edge in ("top", "left", "right", "bottom"):
+        b_ = OxmlElement(f"w:{edge}")
+        if edge == "bottom":
+            b_.set(qn("w:val"), "single"); b_.set(qn("w:sz"), str(size)); b_.set(qn("w:color"), bottom)
+        else:
+            b_.set(qn("w:val"), "nil")
+        el.append(b_)
+    tc.append(el)
 
 
 def table(head, rows, text, widths=None, size=9):
     caption("Table", text)
     t = doc.add_table(rows=1, cols=len(head))
-    t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, h in enumerate(head):
         c = t.rows[0].cells[i]
         c.text = ""
         run = c.paragraphs[0].add_run(str(h))
-        run.bold, run.font.size, run.font.color.rgb = True, Pt(size), RGBColor(0xFF, 0xFF, 0xFF)
-        shade(c, "1F3A5F")
-    for k, row in enumerate(rows):
+        run.bold, run.font.size, run.font.color.rgb = True, Pt(size - 0.5), MUTED
+        borders(c, bottom="8C97A6", size=6)
+    for row in rows:
         cells = t.add_row().cells
         for i, v in enumerate(row):
             cells[i].text = ""
             run = cells[i].paragraphs[0].add_run(str(v))
             run.font.size = Pt(size)
             if i == 0:
-                run.bold = True
-            if k % 2:
-                shade(cells[i], "EEF2F7")
+                run.bold, run.font.color.rgb = True, NAVY
+            borders(cells[i])
     for row in t.rows:
         for i, c in enumerate(row.cells):
-            c.paragraphs[0].paragraph_format.space_after = Pt(0)
+            c.paragraphs[0].paragraph_format.space_before = Pt(3)
+            c.paragraphs[0].paragraph_format.space_after = Pt(3)
             if widths:
                 c.width = Cm(widths[i])
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+
+def keypoint(text):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(6), Pt(8)
+    a_ = p.add_run("Key point   "); a_.bold = True; a_.font.color.rgb = ACCENT; a_.font.size = Pt(11)
+    b_ = p.add_run(text); b_.bold = True; b_.font.color.rgb = DEEP; b_.font.size = Pt(11)
 
 
 def figure(name, text, width=15.5):
@@ -150,13 +168,50 @@ def figure(name, text, width=15.5):
 H1, H2 = (lambda t: doc.add_heading(t, 1)), (lambda t: doc.add_heading(t, 2))
 
 # --------------------------------------------------------------------------- title block
-para("MSc Artificial Intelligence | SIS 6117 Machine Learning | Group Assignment", align=WD_ALIGN_PARAGRAPH.CENTER, size=10, after=2)
+hdr = sec.header.paragraphs[0]
+hr = hdr.add_run("Purchase Intent Study   |   University of Mauritius   |   SIS 6117 Machine Learning   |   Group assignment")
+hr.font.size, hr.font.color.rgb = Pt(8), MUTED
+ft = sec.footer.paragraphs[0]
+ft.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+fr = ft.add_run()
+fr.font.size, fr.font.color.rgb = Pt(8), MUTED
+for tag, txt in (("begin", None), (None, "PAGE"), ("end", None)):
+    if tag:
+        el = OxmlElement("w:fldChar"); el.set(qn("w:fldCharType"), tag)
+    else:
+        el = OxmlElement("w:instrText"); el.set(qn("xml:space"), "preserve"); el.text = txt
+    fr._r.append(el)
+
+top = doc.add_table(rows=2, cols=2)
+for (r_, c_, txt, bold, right) in ((0, 0, "University of Mauritius", True, False), (0, 1, "Group [number]", True, True),
+                                   (1, 0, "MSc Artificial Intelligence  |  SIS 6117 Machine Learning", False, False), (1, 1, "Group assignment: technical report", False, True)):
+    cell = top.cell(r_, c_); cell.text = ""
+    run = cell.paragraphs[0].add_run(txt)
+    run.bold, run.font.size, run.font.color.rgb = bold, Pt(10.5 if bold else 9), DEEP if bold else MUTED
+    cell.paragraphs[0].paragraph_format.space_after = Pt(0)
+    if right:
+        cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+doc.add_paragraph().paragraph_format.space_after = Pt(10)
 t = doc.add_paragraph()
-t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-tr = t.add_run("Predicting Online Purchase Intention: A Comparative and Experimental Evaluation of Logistic Regression, Random Forest and a Feedforward Neural Network")
-tr.bold, tr.font.size, tr.font.color.rgb = True, Pt(16), NAVY
-para("Group [number]: [Name 1, student ID] | [Name 2, student ID] | [Name 3, student ID] | [Name 4, student ID]", align=WD_ALIGN_PARAGRAPH.CENTER, size=10, after=2)
-para("Resource person: Dr (Mrs) M. Heenaye-Mamode Khan | University of Mauritius | December 2026", align=WD_ALIGN_PARAGRAPH.CENTER, size=10, after=8)
+tr = t.add_run("Purchase Intent Study")
+tr.bold, tr.font.size, tr.font.color.rgb = True, Pt(30), DEEP
+t.paragraph_format.space_after = Pt(2)
+st_ = doc.add_paragraph()
+sr = st_.add_run("A comparative and experimental evaluation of Logistic Regression, Random Forest and a feedforward neural network for predicting online purchase intention")
+sr.font.size, sr.font.color.rgb = Pt(13), MUTED
+st_.paragraph_format.space_after = Pt(10)
+meta = doc.add_table(rows=2, cols=2)
+for (r_, c_, txt, bold) in ((0, 0, "Prepared by", True), (0, 1, "Module and resource person", True),
+                            (1, 0, "[Name 1, student ID]   [Name 2, student ID]\n[Name 3, student ID]   [Name 4, student ID]", False),
+                            (1, 1, "SIS 6117 Machine Learning, December 2026\nDr (Mrs) M. Heenaye-Mamode Khan", False)):
+    cell = meta.cell(r_, c_); cell.text = ""
+    run = cell.paragraphs[0].add_run(txt)
+    run.bold, run.font.size, run.font.color.rgb = bold, Pt(9 if bold else 10), INKC
+    cell.paragraphs[0].paragraph_format.space_after = Pt(0)
+    if r_ == 0:
+        borders(cell, bottom="FFFFFF", size=2)
+        tcp = cell._tc.get_or_add_tcPr(); el = OxmlElement("w:tcBorders"); tb = OxmlElement("w:top"); tb.set(qn("w:val"), "single"); tb.set(qn("w:sz"), "4"); tb.set(qn("w:color"), "D9DEE5"); el.append(tb); tcp.append(el)
+doc.add_paragraph().paragraph_format.space_after = Pt(6)
 
 para(f"We study whether the behaviour recorded during a visit to an online shop can predict if the visit ends in a purchase. Using the public Online Shoppers Purchasing Intention dataset ({eda['rows_raw']:,} sessions, 17 features, {pc(eda['positive_rate'])} purchases), we build and tune Logistic Regression, a Random Forest and a feedforward neural network under one experimental protocol, and answer two research questions with controlled, repeated experiments. On the held-out test set the three tuned models are close: F1 of {f3(final.f1[LR])}, {f3(final.f1[RF])} and {f3(final.f1[ANN])}. The Random Forest ranks sessions best (PR AUC {f3(final.pr_auc[RF])}) but is the model that depends most on the amount of training data. Treating class imbalance raises recall by {100 * min(r2(m, s, 'recall_mean') - r2(m, 'none', 'recall_mean') for m in M for s in ('class_weight', 'random_oversampling', 'smote')):.0f} to {100 * max(r2(m, s, 'recall_mean') - r2(m, 'none', 'recall_mean') for m in M for s in ('class_weight', 'random_oversampling', 'smote')):.0f} percentage points for every model at the cost of precision; it improves F1 significantly for the Random Forest and Logistic Regression but not for the neural network.", bold_lead="Abstract.")
 
@@ -182,6 +237,8 @@ figure("eda_distributions.png", "Selected feature distributions before (top) and
 para(f"PageValues has by far the strongest rank correlation with the target, followed by ExitRates and the product-page features (Figure 3). BounceRates and ExitRates are strongly correlated with each other, as is each page count with its duration, which signals redundancy. Conversion also varies by month, peaking in November, and new visitors convert more often than returning ones, so the categorical features carry signal.")
 figure("eda_correlation.png", "Spearman correlation between numerical features and the target.", width=10.5)
 
+keypoint(f"Only {pc(eda['positive_rate'])} of sessions end in a purchase, so accuracy is misleading and models are selected on F1.")
+
 # --------------------------------------------------------------------------- 2
 H1("2. Preprocessing and data splitting")
 para(f"The cleaned data were split once, with a fixed seed and stratification on the target, into training (70%, {n_train:,} sessions), validation (15%, {n_val:,}) and test (15%, {n_test:,}) sets. The training set fits the models, the validation set selects hyperparameters, and the test set is used a single time for the final comparison in Section 4.2. The research-question experiments use repeated splits of the development data (training plus validation) and never touch the test set.")
@@ -195,6 +252,8 @@ table(["Step", "Choice", "Justification"], [
     "Preprocessing decisions.", widths=[4.0, 5.2, 7.4])
 para(f"After encoding there are {n_cols} input columns. Scaling is necessary for Logistic Regression with a regularisation penalty and for gradient-based training of the ANN; the Random Forest does not need it but receives the same matrix so that all three models see identical inputs.")
 para("All preprocessing statistics (scaler means and standard deviations, one-hot categories, the list of infrequent levels) are estimated on the training portion only and then applied to the evaluation portion. This is enforced in code by a single function, fit_eval, through which every experiment passes. Oversampling in RQ2 is likewise applied only to the training portion, after the split, because resampling before splitting would place copies or synthetic neighbours of evaluation records in the training data (Kaufman et al., 2012).", bold_lead="Leakage control.")
+
+keypoint("Every fit passes through one function that fits scalers, encoders and oversampling on the training portion only.")
 
 # --------------------------------------------------------------------------- 3
 H1("3. The three models")
@@ -230,6 +289,7 @@ figure("final_roc_pr.png", "ROC and precision-recall curves on the test set.", w
 bestf1 = final.f1.idxmax()
 para(f"The three models are within {final.f1.max() - final.f1.min():.3f} of each other in F1, less than the variation of about 0.02 between repeated splits observed in Section 5, so no model is clearly best on this metric. They differ in how they reach it. The Random Forest is the most conservative: it has the highest precision ({f3(final.precision[RF])}) and the fewest false positives ({int(final.fp[RF])}) but misses the most purchases ({int(final.fn[RF])}). The ANN has the highest recall ({f3(final.recall[ANN])}). The Random Forest ranks sessions best (PR AUC {f3(final.pr_auc[RF])} against {f3(final.pr_auc[ANN])} and {f3(final.pr_auc[LR])}), so it would benefit most from a tuned threshold. Its importance scores are dominated by {top} ({imp.iloc[0]:.0%} of the total), followed by {imp.index[1]} and {imp.index[2]}, which agrees with the EDA and with Sakar et al. (2019). Test F1 is slightly higher than validation F1 for every model, so selecting configurations on the validation set did not produce optimistic estimates.")
 
+keypoint(f"F1 differs by only {final.f1.max() - final.f1.min():.3f} between the three models on the test set; they differ in how they reach it.")
 figure("final_rf_importance.png", "Random Forest feature importances (mean decrease in impurity).", width=9.5)
 
 # --------------------------------------------------------------------------- 5
@@ -248,6 +308,8 @@ lo, hi = fr[0], fr[-1]
 para(f"The expectation was confirmed for Logistic Regression and the Random Forest, and partly for the ANN. Logistic Regression is nearly flat: with only {r1(LR, lo, 'n_train'):.0f} sessions it reaches F1 {r1(LR, lo, 'f1_mean'):.3f}, against {r1(LR, hi, 'f1_mean'):.3f} with all {r1(LR, hi, 'n_train'):,.0f}, a gain smaller than two standard deviations. The Random Forest benefits most from data: its F1 rises from {r1(RF, lo, 'f1_mean'):.3f} to {r1(RF, hi, 'f1_mean'):.3f} and is still increasing at the largest size, driven by recall ({r1(RF, lo, 'recall_mean'):.2f} to {r1(RF, hi, 'recall_mean'):.2f}). With few sessions, and therefore only about {r1(RF, lo, 'n_train') * eda['positive_rate']:.0f} purchases, leaves of at least five samples are rarely pure for the minority class, so the forest seldom predicts a purchase. The ANN improves quickly up to about {r1(ANN, 0.25, 'n_train'):,.0f} sessions ({r1(ANN, lo, 'f1_mean'):.3f} to {r1(ANN, 0.25, 'f1_mean'):.3f}) and is then flat, although its PR AUC continues to rise slowly ({r1(ANN, 0.25, 'pr_auc_mean'):.3f} to {r1(ANN, hi, 'pr_auc_mean'):.3f}). At the smallest size the ANN is unstable (standard deviation {r1(ANN, lo, 'f1_sd'):.3f}), as expected when a network with several thousand weights is fitted to a few hundred examples.", bold_lead="Results and interpretation.")
 para(f"Training cost behaves differently for each model. Logistic Regression is the cheapest at every size, but its time grows fastest with data ({r1(LR, lo, 'fit_seconds_mean'):.2f} s to {r1(LR, hi, 'fit_seconds_mean'):.2f} s) because the L1-penalised solver needs more iterations at the weak regularisation selected. The Random Forest roughly doubles ({r1(RF, lo, 'fit_seconds_mean'):.2f} s to {r1(RF, hi, 'fit_seconds_mean'):.2f} s). The ANN is the most expensive ({r1(ANN, lo, 'fit_seconds_mean'):.1f} s to {r1(ANN, hi, 'fit_seconds_mean'):.1f} s), and its time depends as much on when early stopping triggers as on the number of sessions. All times are small in absolute terms on this dataset.")
 para(f"With under about 1,000 labelled sessions Logistic Regression is the best choice: it is as accurate as the ANN, far more stable and trains in milliseconds. From about 2,000 sessions the ANN leads on F1, and the Random Forest only catches up with the full data. The shape of the Random Forest curve suggests that it is the model most likely to improve further if more sessions were collected.", bold_lead="Answer to RQ1.")
+
+keypoint("With little labelled data use Logistic Regression; the Random Forest is the model most likely to improve with more.")
 
 # --------------------------------------------------------------------------- 6
 H1("6. Research question 2: effect of the class-imbalance treatment")
@@ -269,6 +331,8 @@ para(f"Every treatment moved every model in the expected direction. Recall rose 
 para(f"The PR AUC column explains these results. No treatment improved the ranking of sessions: PR AUC was unchanged or lower in every case, and oversampling reduced it for the ANN from {f3(r2(ANN, 'none', 'pr_auc_mean'))} to about {f3(r2(ANN, 'random_oversampling', 'pr_auc_mean'))}. The treatments therefore do not add information; they shift the operating point along a similar precision-recall curve, much as lowering the decision threshold would. Models whose default operating point was far from the F1 optimum, above all the conservative Random Forest, benefit, while the ANN, which was already close to its optimum, simply trades precision for recall. For the ANN, duplicated or interpolated minority points also appear to encourage overfitting, which would account for the lower PR AUC. The unexpected outcome is that SMOTE, the most elaborate method, was never clearly better than class weighting, which costs nothing and leaves the data unchanged.", bold_lead="Interpretation.")
 para(f"For the Random Forest and Logistic Regression, class weights give a better balance for this task and are the treatment we recommend; the weighted Random Forest reaches F1 {f3(r2(RF, 'class_weight', 'f1_mean'))} with recall {f3(r2(RF, 'class_weight', 'recall_mean'))}, which is indistinguishable from the {f3(r2(RF, 'smote', 'f1_mean'))} obtained with SMOTE and is the best result in the study. For the ANN the treatment should be chosen by the business cost of each error, since it changes the balance between precision and recall but not F1.", bold_lead="Answer to RQ2.")
 
+keypoint("Imbalance treatments move the decision point but never improve ranking quality; simple class weights are enough.")
+
 # --------------------------------------------------------------------------- 7
 H1("7. Critical discussion, limitations and conclusions")
 para("None of the tuned models shows a large gap between validation and test F1, and the ANN learning curve shows the hold-out loss levelling off before early stopping. The main generalisation risk is temporal rather than statistical: the sessions come from one site in one year, and the importance of November suggests seasonal effects that a random split cannot test.", bold_lead="Generalisation and overfitting.")
@@ -283,6 +347,8 @@ table(["Criterion", LR, RF, "ANN"], [
 para("On this tabular problem the extra flexibility of the neural network did not translate into better performance than a well-configured Random Forest, in line with Grinsztajn et al. (2022). If one model had to be deployed we would choose the Random Forest with class weights: it has the best ranking quality, the best F1 once the imbalance is addressed, low training cost and usable importance scores. Logistic Regression remains the sensible choice when labelled data are scarce or when each decision must be explained.", bold_lead="Model trade-offs.")
 para("The hold-out results rest on a single test split, so the differences in Table 5 are within sampling noise; the repeated experiments in Sections 5 and 6 are more reliable but use only five repeats. The decision threshold was fixed at 0.5; tuning it per model on the validation set would be a simpler alternative to the treatments in RQ2 and should be compared with them. The grids were small and the ANN search covered only depth, width, dropout and learning rate. SMOTE was applied to one-hot encoded columns, where interpolation produces fractional category values; SMOTE-NC would be more appropriate. PageValues dominates every model and is only known once a visitor has viewed pages that previously led to transactions, so a system that must score a session from its first click would perform worse than reported here. Finally, the data describe a single retailer and may not transfer to others.", bold_lead="Limitations.")
 para("With a consistent protocol and leakage-free preprocessing, the three models reach similar F1 on unseen sessions (about 0.66), with the Random Forest best at ranking. The amount of training data matters little for Logistic Regression, moderately for the ANN and most for the Random Forest. Imbalance treatments reliably exchange precision for recall, improve F1 only for models whose default threshold is poorly placed, and do not improve ranking quality; simple class weights are sufficient. Further work should tune decision thresholds, use a time-based split and test gradient-boosted trees.", bold_lead="Conclusions.")
+
+keypoint("We would deploy the Random Forest with class weights: best ranking, best F1 once imbalance is handled, and cheap to train.")
 
 # --------------------------------------------------------------------------- references
 H1("References")
@@ -315,7 +381,7 @@ bullets([
     ("Code.", "src/mlcore.py (data handling, models, metrics, logging), src/stages.py (experiments and figures) and the executed notebook notebooks/ml_assignment.ipynb. Running python src/build_notebook.py regenerates every table and figure. All random seeds are fixed."),
     ("Experiment log.", f"results/experiment_log.csv holds {len(log)} dated trials ({(log.stage == 'tuning').sum()} tuning, {(log.stage == 'RQ1').sum()} for RQ1, {(log.stage == 'RQ2').sum()} for RQ2, 3 final test evaluations and 3 selection records) with parameters, seeds and scores. The accompanying experiment log document describes unsuccessful attempts and decisions."),
     ("Environment.", "Python 3.12, scikit-learn 1.5.2, TensorFlow 2.17.1, imbalanced-learn 0.12.4, pandas 2.2.3. Exact versions are listed in requirements-dev.txt."),
-    ("Demonstration application.", "A small Flask application presents the results and the experiment log and returns live predictions from the three trained models. It is deployed at https://purchase-intention-study.onrender.com and stores the log and every prediction in PostgreSQL. It is tested end to end in a headless Chromium browser with Playwright (11 tests covering the pages, the log filter, the prediction form, the JSON API, input validation and database persistence); the tests pass both locally and against the deployed instance. Source code: https://github.com/Abdurrahman-gurib/purchase-intention-ml-study"),
+    ("Demonstration application.", "A small Flask application presents the results and the experiment log and returns live predictions from the three trained models. It is deployed at https://purchase-intention-study.onrender.com and stores the log and every prediction in PostgreSQL. It is tested end to end in a headless Chromium browser with Playwright (16 tests covering the pages, the interactive charts, the log filter, the prediction form, the JSON API, input validation and database persistence); the tests pass both locally and against the deployed instance. Source code: https://github.com/Abdurrahman-gurib/purchase-intention-ml-study"),
 ])
 H1("Appendix C. Declaration of tools used")
 para("[Complete this declaration according to the University's rules on the use of generative AI before submission. State which tools were used and for what purpose, for example code scaffolding, testing or language editing, and confirm that all results were produced by running the code in the repository and were checked by the group.]", italic=True)

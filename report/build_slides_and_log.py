@@ -1,4 +1,4 @@
-"""Build the 10-minute presentation (PowerPoint) and the experiment log document (Word and PDF)
+﻿"""Build the 10-minute presentation (PowerPoint) and the experiment log document (Word and PDF)
 from the files in results/. Usage: python report/build_slides_and_log.py
 """
 import json
@@ -216,8 +216,8 @@ text(s, 21.7, 3.6, 10.4, 10.6, [
     "11 browser tests (Playwright)",
     ("Demo", "https://purchase-intention-study.onrender.com"),
 ], size=15, gap=8)
-prs.save(REP / "ML_Group_Assignment_Slides.pptx")
-print("saved slides")
+pass  # the presentation is built by report/build_slides.py
+
 
 # =========================================================================== experiment log document
 doc = Document()
