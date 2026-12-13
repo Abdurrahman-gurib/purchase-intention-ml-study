@@ -183,7 +183,7 @@ for tag, txt in (("begin", None), (None, "PAGE"), ("end", None)):
     fr._r.append(el)
 
 top = doc.add_table(rows=2, cols=2)
-for (r_, c_, txt, bold, right) in ((0, 0, "University of Mauritius", True, False), (0, 1, "Group [number]", True, True),
+for (r_, c_, txt, bold, right) in ((0, 0, "University of Mauritius", True, False), (0, 1, "Group 8", True, True),
                                    (1, 0, "MSc Artificial Intelligence  |  SIS 6117 Machine Learning", False, False), (1, 1, "Group assignment: technical report", False, True)):
     cell = top.cell(r_, c_); cell.text = ""
     run = cell.paragraphs[0].add_run(txt)

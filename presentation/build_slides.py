@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RES, FIG, REP = ROOT / "results", ROOT / "results" / "figures", ROOT / "presentation"
 URL = "https://purchase-intention-study.onrender.com"
 BRAND = "Purchase Intent Study"
-GROUP = "Group [number]"
+GROUP = "Group 8"
 MEMBERS = ["Abdurrahman", "Mishal", "Sooklal", "Luqman Thuposee"]
 
 eda = json.loads((RES / "eda_summary.json").read_text())

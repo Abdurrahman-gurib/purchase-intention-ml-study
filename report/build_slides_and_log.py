@@ -88,7 +88,7 @@ s = prs.slides.add_slide(BLANK)
 bg = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height); bg.fill.solid(); bg.fill.fore_color.rgb = NAVY; bg.line.fill.background()
 text(s, 2, 4.2, W - 4, 5, "Predicting online purchase intention", size=44, colour=WHITE, bold=True)
 text(s, 2, 7.6, W - 4, 3, "A comparative and experimental evaluation of Logistic Regression, Random Forest and a feedforward neural network", size=22, colour=RGBColor(0xD6, 0xE0, 0xEC))
-text(s, 2, 12.6, W - 4, 3, ["Group [number]: Abdurrahman, Mishal, Sooklal, Luqman Thuposee", "SIS 6117 Machine Learning | MSc Artificial Intelligence | University of Mauritius | December 2026"], size=16, colour=RGBColor(0xD6, 0xE0, 0xEC))
+text(s, 2, 12.6, W - 4, 3, ["Group 8: Abdurrahman, Mishal, Sooklal, Luqman Thuposee", "SIS 6117 Machine Learning | MSc Artificial Intelligence | University of Mauritius | December 2026"], size=16, colour=RGBColor(0xD6, 0xE0, 0xEC))
 
 # 2 problem and dataset
 s = slide("Problem and dataset", 2)
@@ -245,7 +245,7 @@ def dtable(head, rows, size=8.5):
 
 
 doc.add_heading("Experiment log", 0)
-doc.add_paragraph("SIS 6117 Machine Learning, group assignment: predicting online purchase intention. Group [number].")
+doc.add_paragraph("SIS 6117 Machine Learning, group assignment: predicting online purchase intention. Group 8.")
 doc.add_paragraph(f"This document summarises the machine-readable log results/experiment_log.csv, which holds one row per model fit: {len(log)} trials recorded between {log.timestamp.min().replace('T', ' ')} and {log.timestamp.max().replace('T', ' ')}. Each row stores the timestamp, stage, model, imbalance treatment, seed, training fraction, training-set size, hyperparameters, all metrics, the confusion-matrix counts and the fit time. The log is written automatically by the function log_trial in src/mlcore.py at the moment each fit finishes.")
 doc.add_heading("1. Trials by stage", 1)
 counts = log.groupby(["stage", "model"]).size().unstack(fill_value=0)
