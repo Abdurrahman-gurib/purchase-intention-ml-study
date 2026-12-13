@@ -20,7 +20,7 @@ RES, FIG, REP = ROOT / "results", ROOT / "results" / "figures", ROOT / "presenta
 URL = "https://purchase-intention-study.onrender.com"
 BRAND = "Purchase Intent Study"
 GROUP = "Group [number]"
-MEMBERS = ["[Name 1]", "[Name 2]", "[Name 3]", "[Name 4]"]
+MEMBERS = ["Abdurrahman", "Mishal", "Sooklal", "Luqman Thuposee"]
 
 eda = json.loads((RES / "eda_summary.json").read_text())
 best = json.loads((RES / "best_params.json").read_text())

@@ -202,7 +202,7 @@ sr.font.size, sr.font.color.rgb = Pt(13), MUTED
 st_.paragraph_format.space_after = Pt(10)
 meta = doc.add_table(rows=2, cols=2)
 for (r_, c_, txt, bold) in ((0, 0, "Prepared by", True), (0, 1, "Module and resource person", True),
-                            (1, 0, "[Name 1, student ID]   [Name 2, student ID]\n[Name 3, student ID]   [Name 4, student ID]", False),
+                            (1, 0, "Abdurrahman [student ID]   Mishal [student ID]\nSooklal [student ID]   Luqman Thuposee [student ID]", False),
                             (1, 1, "SIS 6117 Machine Learning, December 2026\nDr (Mrs) M. Heenaye-Mamode Khan", False)):
     cell = meta.cell(r_, c_); cell.text = ""
     run = cell.paragraphs[0].add_run(txt)
@@ -375,7 +375,7 @@ for r in refs:
 doc.add_page_break()
 H1("Appendix A. Group contribution statement")
 para("To be completed and signed by the group before submission.", italic=True)
-table(["Member (name, student ID)", "Sections of the work", "Share (%)", "Signature"], [["", "", "", ""] for _ in range(4)], "Contribution of each member.", widths=[5.0, 6.6, 2.0, 3.0])
+table(["Member (name, student ID)", "Sections of the work", "Share (%)", "Signature"], [[n, "", "", ""] for n in ("Abdurrahman", "Mishal", "Sooklal", "Luqman Thuposee")], "Contribution of each member.", widths=[5.0, 6.6, 2.0, 3.0])
 H1("Appendix B. Reproducibility, software and testing")
 bullets([
     ("Code.", "Six numbered notebooks in notebooks/ (01 data exploration, 02 preprocessing, 03 model training and tuning, 04 research question 1, 05 research question 2, 06 final evaluation), which can be run cell by cell in order. They call src/mlcore.py (data handling, models, metrics, logging) and src/stages.py (experiments and figures). Running python src/build_notebooks.py executes all six and regenerates every table and figure. All random seeds are fixed."),

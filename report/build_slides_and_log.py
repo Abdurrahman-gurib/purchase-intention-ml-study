@@ -88,7 +88,7 @@ s = prs.slides.add_slide(BLANK)
 bg = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height); bg.fill.solid(); bg.fill.fore_color.rgb = NAVY; bg.line.fill.background()
 text(s, 2, 4.2, W - 4, 5, "Predicting online purchase intention", size=44, colour=WHITE, bold=True)
 text(s, 2, 7.6, W - 4, 3, "A comparative and experimental evaluation of Logistic Regression, Random Forest and a feedforward neural network", size=22, colour=RGBColor(0xD6, 0xE0, 0xEC))
-text(s, 2, 12.6, W - 4, 3, ["Group [number]: [names and student IDs]", "SIS 6117 Machine Learning | MSc Artificial Intelligence | University of Mauritius | December 2026"], size=16, colour=RGBColor(0xD6, 0xE0, 0xEC))
+text(s, 2, 12.6, W - 4, 3, ["Group [number]: Abdurrahman, Mishal, Sooklal, Luqman Thuposee", "SIS 6117 Machine Learning | MSc Artificial Intelligence | University of Mauritius | December 2026"], size=16, colour=RGBColor(0xD6, 0xE0, 0xEC))
 
 # 2 problem and dataset
 s = slide("Problem and dataset", 2)
